@@ -10,11 +10,13 @@ use App\Domain\Monitoring\PRTG\Support\PrtgOperationalLocation;
 use App\Enums\AuditModule;
 use App\Enums\AuditSource;
 use App\Enums\FollowupStatus;
+use App\Enums\ListaLleeEstado;
 use App\Enums\ManagementClassification;
 use App\Enums\ManagementScope;
 use App\Enums\MineduReason;
 use App\Enums\MonitoringStatus;
 use App\Models\Incident;
+use App\Models\ListaLleeDayRow;
 use App\Models\IncidentUpdate;
 use App\Models\PrtgSensor;
 use App\Models\School;
@@ -358,6 +360,7 @@ class IncidentHistoryService
             ->select([
                 'id', 'school_id', 'started_at', 'recovered_at', 'followup_status',
                 'management_scope', 'recovery_review_status', 'cause', 'root_cause_code',
+                'root_cause_group_code', 'detail_text', 'lista_llee_estado',
                 'detection_source', 'minedu_reason', 'is_grave_incident', 'is_requirement_case',
             ])
             ->with([
@@ -463,6 +466,9 @@ class IncidentHistoryService
                 'root_cause_group_code' => $incident->root_cause_group_code,
                 'root_cause_code' => $incident->root_cause_code,
                 'detail_text' => $incident->detail_text,
+                'lista_estado' => $incident->lista_llee_estado instanceof ListaLleeEstado
+                    ? $incident->lista_llee_estado->value
+                    : (is_string($incident->lista_llee_estado) ? $incident->lista_llee_estado : null),
                 'detection_source' => $incident->detection_source,
                 'display_code' => $ticket?->ticket_code ?: 'Sin ticket',
                 'started_at' => $incident->started_at?->toIso8601String(),
@@ -573,7 +579,7 @@ class IncidentHistoryService
      * Reclasifica / corrige un caso en el historial (solo ADMIN vía API).
      * Categoría, causa raíz y detalle de gestión.
      *
-     * @param  array{category: string, root_cause_group_code?: ?string, root_cause_code?: ?string, detail?: ?string}  $payload
+     * @param  array{category: string, root_cause_group_code?: ?string, root_cause_code?: ?string, detail?: ?string, lista_estado?: ?string}  $payload
      * @return array<string, mixed>
      */
     public function reclassifyCategory(Incident $incident, array $payload, int $userId): array
@@ -588,6 +594,9 @@ class IncidentHistoryService
         $beforeCategory = $this->resolveHistoryCategory($incident);
         $beforeDetail = (string) ($incident->detail_text ?? '');
         $beforeCause = (string) ($incident->root_cause_code ?? '');
+        $beforeLista = $incident->lista_llee_estado instanceof ListaLleeEstado
+            ? $incident->lista_llee_estado->value
+            : (is_string($incident->lista_llee_estado) ? $incident->lista_llee_estado : '');
 
         $groupIn = array_key_exists('root_cause_group_code', $payload)
             ? trim((string) ($payload['root_cause_group_code'] ?? ''))
@@ -609,11 +618,23 @@ class IncidentHistoryService
             }
         }
 
+        $listaProvided = array_key_exists('lista_estado', $payload);
+        $nextLista = null;
+        if ($listaProvided) {
+            $listaIn = trim((string) ($payload['lista_estado'] ?? ''));
+            if ($listaIn !== '') {
+                $nextLista = ListaLleeEstado::tryFrom($listaIn);
+                if ($nextLista === null) {
+                    throw new InvalidArgumentException('Estado de lista inválido.');
+                }
+            }
+        }
         $categoryChanged = $beforeCategory !== $category;
         $causeChanged = $rootRow !== null;
         $detailChanged = $detailProvided && $detailIn !== $beforeDetail;
+        $listaChanged = $listaProvided && (($nextLista?->value ?? '') !== $beforeLista);
 
-        if (! $categoryChanged && ! $causeChanged && ! $detailChanged) {
+        if (! $categoryChanged && ! $causeChanged && ! $detailChanged && ! $listaChanged) {
             return [
                 'incident_id' => $incident->id,
                 'category' => $category,
@@ -632,6 +653,9 @@ class IncidentHistoryService
             $categoryChanged,
             $causeChanged,
             $detailChanged,
+            $listaChanged,
+            $nextLista,
+            $beforeLista,
             $rootRow,
             $detailIn,
             $detailProvided,
@@ -738,8 +762,18 @@ class IncidentHistoryService
                 $fill['detail_text'] = $detailIn !== '' ? $detailIn : null;
             }
 
+            if ($listaChanged) {
+                $fill['lista_llee_estado'] = $nextLista;
+            }
+
             if ($fill !== []) {
                 $incident->forceFill($fill)->save();
+            }
+
+            if ($listaChanged) {
+                ListaLleeDayRow::query()
+                    ->where('incident_id', $incident->id)
+                    ->update(['lista_estado' => $nextLista?->value]);
             }
 
             if ($ticket !== null) {
@@ -797,6 +831,13 @@ class IncidentHistoryService
             if ($detailChanged) {
                 $notes[] = 'detalle de gestión actualizado';
             }
+            if ($listaChanged) {
+                $notes[] = sprintf(
+                    'estado de lista %s → %s',
+                    $beforeLista !== '' ? $beforeLista : '—',
+                    $nextLista?->value ?? '—'
+                );
+            }
 
             IncidentUpdate::query()->create([
                 'incident_id' => $incident->id,
@@ -815,11 +856,13 @@ class IncidentHistoryService
                     'category' => $beforeCategory,
                     'root_cause_code' => $beforeCause !== '' ? $beforeCause : null,
                     'detail_text' => $beforeDetail !== '' ? $beforeDetail : null,
+                    'lista_estado' => $beforeLista !== '' ? $beforeLista : null,
                 ],
                 [
                     'category' => $category,
                     'root_cause_code' => is_array($rootRow) ? $rootRow['code'] : ($rootRow === false ? null : $incident->root_cause_code),
                     'detail_text' => $detailProvided ? ($detailIn !== '' ? $detailIn : null) : $incident->detail_text,
+                    'lista_estado' => $listaChanged ? $nextLista?->value : ($beforeLista !== '' ? $beforeLista : null),
                 ],
                 AuditModule::Incidents,
                 AuditSource::Api,
@@ -837,6 +880,9 @@ class IncidentHistoryService
             'root_cause_group_code' => $fresh->root_cause_group_code,
             'root_cause_code' => $fresh->root_cause_code,
             'detail_text' => $fresh->detail_text,
+            'lista_estado' => $fresh->lista_llee_estado instanceof ListaLleeEstado
+                ? $fresh->lista_llee_estado->value
+                : (is_string($fresh->lista_llee_estado) ? $fresh->lista_llee_estado : null),
             'unchanged' => false,
         ];
     }

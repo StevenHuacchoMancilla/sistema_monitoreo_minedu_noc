@@ -80,6 +80,8 @@ class ReportController extends Controller
             // Filtro «Seguimiento» = estado de LISTA DE LLEE (Averias, Descartes en curso, …).
             'seguimiento' => ['nullable', 'string', Rule::in(ListaLleeEstado::values())],
             'tecnologia' => ['nullable', 'string', 'max:32'],
+            'causa_grupo' => ['nullable', 'string', 'max:8'],
+            'causa_codigo' => ['nullable', 'string', 'max:16'],
             'cerrado_por' => ['nullable', 'string', 'max:120'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:200'],

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ClipboardList } from 'lucide-react'
 import { endpoints } from '../../../api/endpoints'
@@ -28,21 +28,25 @@ function limaInput(iso: string | null | undefined): string {
 
 const textareaClass = `${inputClassName} !h-auto min-h-20 resize-y py-2`
 
-export function PanelInformeVisita({
-  incidentId,
-  ticket,
-  schoolName,
-  tss,
-  readOnly,
-  onSaved,
-}: {
-  incidentId: number
-  ticket: Ticket | null | undefined
-  schoolName: string | null
-  tss: number | null
-  readOnly: boolean
-  onSaved: (detail: IncidentDetail) => void
-}) {
+export type InformeVisitaHandle = {
+  save: () => Promise<IncidentDetail>
+}
+
+export const PanelInformeVisita = forwardRef<
+  InformeVisitaHandle,
+  {
+    incidentId: number
+    ticket: Ticket | null | undefined
+    schoolName: string | null
+    tss: number | null
+    readOnly: boolean
+    embedded?: boolean
+    onSaved: (detail: IncidentDetail) => void
+  }
+>(function PanelInformeVisita(
+  { incidentId, ticket, schoolName, tss, readOnly, embedded = false, onSaved },
+  ref,
+) {
   const client = useQueryClient()
   const preventive = ticket?.kind === 'PREVENTIVO'
   const maintenance = Boolean(ticket?.is_maintenance)
@@ -94,6 +98,10 @@ export function PanelInformeVisita({
     },
     onError: (err: unknown) => setError(err instanceof Error ? err.message : 'No se pudo guardar la visita.'),
   })
+
+  useImperativeHandle(ref, () => ({
+    save: () => save.mutateAsync(),
+  }), [save])
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -173,7 +181,7 @@ export function PanelInformeVisita({
         </FormField>
       </div>
       {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
-      {!readOnly ? (
+      {!readOnly && !embedded ? (
         <div className="mt-3 flex justify-end">
           <Boton type="button" variant="secondary" loading={save.isPending} onClick={() => save.mutate()}>
             {maintenance ? 'Guardar detalle de evento' : 'Guardar visita'}
@@ -182,4 +190,4 @@ export function PanelInformeVisita({
       ) : null}
     </section>
   )
-}
+})

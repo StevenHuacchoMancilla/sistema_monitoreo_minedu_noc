@@ -36,7 +36,9 @@ import { LineasTiempoColegio } from '../components/LineasTiempoColegio'
 import { PanelCuadre } from '../components/PanelCuadre'
 import { PanelSla } from '../components/PanelSla'
 import {
+  EMPTY,
   FILTER_LABELS,
+  classify,
   defaultFilters,
   fieldOptions,
   historyRange,
@@ -47,6 +49,7 @@ import {
   type FilterField,
   type PreparedRow,
 } from '../lib/modelo'
+import rootCauseLegend from '../../incidents/data/rootCauseLegend.json' with { type: 'json' }
 import type { TicketeraFilters, TicketeraRow, TicketeraStatus, TicketeraView } from '../types/ticketera'
 
 const PAGE = 25
@@ -427,7 +430,15 @@ export function PaginaTicketera() {
               <FilterSelect field="provincia" value={filters.provincia} rows={query.data.rows} onChange={(value) => patch({ provincia: value })} />
             </FormField>
             <FormField label="Grupo de causa">
-              <FilterSelect field="grupo" value={filters.grupo} rows={query.data.rows} onChange={(value) => patch({ grupo: value })} />
+              <FilterSelect
+                field="grupo"
+                value={filters.grupo}
+                rows={query.data.rows}
+                onChange={(value) => {
+                  const keep = causeCodeOptions(query.data.rows, value).some((option) => option.value === filters.codigo)
+                  patch({ grupo: value, codigo: keep ? filters.codigo : '' })
+                }}
+              />
             </FormField>
             <FormField label="Situación">
               <FilterSelect field="status" value={filters.status} rows={query.data.rows} onChange={(value) => patch({ status: value })} />
@@ -435,11 +446,19 @@ export function PaginaTicketera() {
             <details className="col-span-full">
               <summary className="cursor-pointer text-xs font-semibold text-blue-600">Más filtros</summary>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {(['distrito', 'energia', 'codigo', 'minedu', 'area', 'atencion'] as const).map((field) => (
+                {(['distrito', 'energia', 'minedu', 'area', 'atencion'] as const).map((field) => (
                   <FormField key={field} label={FILTER_LABELS[field].replace(/^Todos |^Todas /, '')}>
                     <FilterSelect field={field} value={filters[field]} rows={query.data.rows} onChange={(value) => patch({ [field]: value })} />
                   </FormField>
                 ))}
+                <FormField label="Causa raíz">
+                  <CauseCodeSelect
+                    grupo={filters.grupo}
+                    value={filters.codigo}
+                    rows={query.data.rows}
+                    onChange={(value) => patch({ codigo: value })}
+                  />
+                </FormField>
                 <FormField label="Selección">
                   <Select value={filters.criterion} onChange={(event) => patch({ criterion: event.target.value as TicketeraFilters['criterion'] })}>
                     <option value="opening">Iniciadas dentro del horario</option>
@@ -544,7 +563,14 @@ export function PaginaTicketera() {
                 filters={filters}
                 now={query.data.now}
                 onDay={(key) => patch({ from: key, to: key })}
-                onFilter={(field, value) => patch({ [field]: value })}
+                onFilter={(field, value) => {
+                  if (field === 'grupo') {
+                    const keep = causeCodeOptions(query.data.rows, value).some((option) => option.value === filters.codigo)
+                    patch({ grupo: value, codigo: keep ? filters.codigo : '' })
+                    return
+                  }
+                  patch({ [field]: value })
+                }}
               />
               <HistoricoPanel title={rankLimit === 'all' ? 'Ranking de locales' : `Ranking · Top ${rankLimit}`}>
                 <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -895,6 +921,55 @@ export function PaginaTicketera() {
         />
       ) : null}
     </DisenoApp>
+  )
+}
+
+const CAUSE_BY_CODE = new Map(
+  (rootCauseLegend as Array<{ code: string; segment: string; cause: string }>).map((row) => [
+    row.code.toUpperCase(),
+    row,
+  ]),
+)
+
+function causeCodeOptions(rows: TicketeraRow[], grupo: string): Array<{ value: string; label: string }> {
+  const options: Array<{ value: string; label: string }> = []
+  for (const value of fieldOptions(rows, 'codigo')) {
+    if (value === EMPTY) {
+      if (!grupo) options.push({ value, label: 'Sin clasificación' })
+      continue
+    }
+    const known = CAUSE_BY_CODE.get(value.toUpperCase())
+    if (grupo) {
+      if (known && known.segment !== grupo) continue
+      if (!known && !rows.some((row) => classify(row, 'codigo') === value && classify(row, 'grupo') === grupo)) continue
+    }
+    const cause = known?.cause || rows.find((row) => classify(row, 'codigo') === value)?.causa.trim() || ''
+    options.push({ value, label: cause ? `${value} · ${cause}` : value })
+  }
+  return options
+}
+
+function CauseCodeSelect({
+  grupo,
+  value,
+  rows,
+  onChange,
+}: {
+  grupo: string
+  value: string
+  rows: TicketeraRow[]
+  onChange: (value: string) => void
+}) {
+  const options = causeCodeOptions(rows, grupo)
+  return (
+    <Select value={options.some((option) => option.value === value) ? value : ''} onChange={(event) => onChange(event.target.value)}>
+      <option value="">{grupo ? 'Todas las causas del grupo' : 'Todas las causas'}</option>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </Select>
   )
 }
 

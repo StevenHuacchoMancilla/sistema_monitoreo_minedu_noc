@@ -1,20 +1,15 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
-  CircleCheck,
-  Clock3,
   Eye,
   GraduationCap,
-  History,
   ImageDown,
   MapPin,
   Pencil,
   Radio,
   RefreshCw,
-  TriangleAlert,
-  Zap,
 } from 'lucide-react'
 import { DisenoApp } from '../../../layouts/DisenoApp'
 import { Boton } from '../../../components/ui/Boton'
@@ -33,9 +28,13 @@ import { useAuth } from '../../auth/context/ContextoAuth'
 import { useManualSync } from '../../dashboard/hooks/useDashboard'
 import { InsigniaDesajusteUbicacion } from '../../locations/components/InsigniaDesajusteUbicacion'
 import { formatRelativeDateTime } from '../../../lib/fechaHora'
-import { inputClassName, statusTone, techBadgeClass, type StatusTone } from '../../../lib/tokensUi'
+import { inputClassName, statusTone, techBadgeClass } from '../../../lib/tokensUi'
 import { downloadTicketImageFromIncidentId } from '../../incidents/lib/imagenTicket'
 import { SelectorCausaRaiz } from '../../incidents/components/SelectorCausaRaiz'
+import { PanelAdjuntosEvidencia } from '../../incidents/components/PanelAdjuntosEvidencia'
+import { PanelInformeVisita, type InformeVisitaHandle } from '../../incidents/components/PanelInformeVisita'
+import { endpoints } from '../../../api/endpoints'
+import { LISTA_ESTADO_OPTIONS } from '../../reports/types/reporteOperativo'
 import {
   fetchSchoolHistoryIncidents,
   fetchSchoolHistoryOverview,
@@ -81,7 +80,10 @@ export function PaginaHistorialColegioDetalle() {
   const [editCauseGroup, setEditCauseGroup] = useState('')
   const [editCauseCode, setEditCauseCode] = useState('')
   const [editDetail, setEditDetail] = useState('')
+  const [editLista, setEditLista] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
+  const [confirmCause, setConfirmCause] = useState<null | 'incomplete' | 'clear'>(null)
+  const visitRef = useRef<InformeVisitaHandle>(null)
   const [pngBusyId, setPngBusyId] = useState<number | null>(null)
   const [pngError, setPngError] = useState<string | null>(null)
 
@@ -136,20 +138,32 @@ export function PaginaHistorialColegioDetalle() {
   const place = [school?.provincia, school?.distrito].filter(Boolean).join(' · ')
   const hasActive = (statistics?.caidas_activas ?? 0) > 0
 
+  const incidentEdit = useQuery({
+    queryKey: ['incidents', editRow?.id],
+    queryFn: () => endpoints.incidentDetail(editRow!.id),
+    enabled: editRow != null,
+  })
+
   const reclassify = useMutation({
-    mutationFn: () => {
+    mutationFn: async (mode: 'set' | 'clear' | 'keep') => {
       if (!editRow) throw new Error('Sin caso seleccionado.')
-      if ((editCauseGroup && !editCauseCode) || (!editCauseGroup && editCauseCode)) {
-        throw new Error('Completa grupo y causa raíz, o déjalos vacíos.')
-      }
-      return updateHistoryIncidentCategory(editRow.id, {
+      const body: Parameters<typeof updateHistoryIncidentCategory>[1] = {
         category: editCategory,
-        root_cause_group_code: editCauseGroup || null,
-        root_cause_code: editCauseCode || null,
         detail: editDetail.trim() || null,
-      })
+        lista_estado: editLista || null,
+      }
+      if (mode === 'set') {
+        body.root_cause_group_code = editCauseGroup.trim()
+        body.root_cause_code = editCauseCode.trim()
+      } else if (mode === 'clear') {
+        body.root_cause_group_code = null
+        body.root_cause_code = null
+      }
+      await updateHistoryIncidentCategory(editRow.id, body)
+      if (visitRef.current) await visitRef.current.save()
     },
     onSuccess: async () => {
+      setConfirmCause(null)
       setEditError(null)
       setEditRow(null)
       await client.invalidateQueries({ queryKey: ['history', 'school', id] })
@@ -157,6 +171,27 @@ export function PaginaHistorialColegioDetalle() {
     onError: (err: unknown) =>
       setEditError(err instanceof Error ? err.message : 'No se pudo guardar la corrección.'),
   })
+
+  const requestSave = (forced?: 'set' | 'clear' | 'keep') => {
+    if (!editRow) return
+    if (forced) {
+      reclassify.mutate(forced)
+      return
+    }
+    const group = editCauseGroup.trim()
+    const code = editCauseCode.trim()
+    if (group && code) {
+      reclassify.mutate('set')
+      return
+    }
+    if (!group && !code) {
+      const had = Boolean(editRow.root_cause_group_code || editRow.root_cause_code)
+      if (had) setConfirmCause('clear')
+      else reclassify.mutate('keep')
+      return
+    }
+    setConfirmCause('incomplete')
+  }
 
   const refreshAll = async () => {
     await Promise.all([overview.refetch(), incidents.refetch()])
@@ -289,45 +324,29 @@ export function PaginaHistorialColegioDetalle() {
             </div>
           </section>
 
-          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-            <KpiCard label="Total caídas" value={statistics.total_caidas} icon={<TriangleAlert />} tone="warning" />
-            <KpiCard label="Tickets" value={statistics.tickets_total ?? 0} icon={<History />} tone="info" />
-            <KpiCard
-              label="Tickets abiertos"
-              value={statistics.tickets_abiertos ?? 0}
-              icon={<TriangleAlert />}
-              tone={(statistics.tickets_abiertos ?? 0) > 0 ? 'warning' : 'neutral'}
-            />
-            <KpiCard label="Recuperaciones" value={statistics.recuperaciones} icon={<CircleCheck />} tone="success" />
-            <KpiCard
-              label="Caídas activas"
-              value={statistics.caidas_activas}
-              icon={<TriangleAlert />}
-              tone={statistics.caidas_activas > 0 ? 'danger' : 'neutral'}
-            />
-            <KpiCard label="Tiempo total caído" value={statistics.tiempo_total_caido ?? '—'} icon={<Clock3 />} />
-            <KpiCard label="Última caída" value={formatRelativeDateTime(statistics.ultima_caida)} icon={<History />} />
-            <KpiCard
-              label="Última recuperación"
-              value={formatRelativeDateTime(statistics.ultima_recuperacion)}
-              icon={<CircleCheck />}
-              tone="success"
-            />
-            <KpiCard label="Duración promedio" value={statistics.duracion_promedio ?? '—'} icon={<Clock3 />} tone="cyan" />
-            <KpiCard label="Mayor caída" value={statistics.mayor_caida ?? '—'} icon={<Zap />} tone="warning" />
-          </div>
-
           <section className="overflow-hidden rounded-md border border-noc-border bg-noc-surface">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">Últimos 30 días</h2>
-                <p className="text-[12px] text-slate-500">Resumen del periodo reciente</p>
-              </div>
+            <div className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">Resumen del colegio</h2>
             </div>
-            <div className="grid divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-slate-800">
-              <PeriodStat label="Caídas" value={String(statistics.ultimos_30_dias.caidas)} />
-              <PeriodStat label="Duración total" value={statistics.ultimos_30_dias.duracion_total ?? '—'} />
-              <PeriodStat label="Promedio" value={statistics.ultimos_30_dias.promedio ?? '—'} />
+            <dl className="grid grid-cols-2 divide-slate-100 sm:grid-cols-3 xl:grid-cols-5 xl:divide-x dark:divide-slate-800">
+              <Metric label="Total caídas" value={String(statistics.total_caidas)} />
+              <Metric label="Tickets" value={String(statistics.tickets_total ?? 0)} />
+              <Metric label="Tickets abiertos" value={String(statistics.tickets_abiertos ?? 0)} />
+              <Metric label="Recuperaciones" value={String(statistics.recuperaciones)} />
+              <Metric label="Caídas activas" value={String(statistics.caidas_activas)} />
+              <Metric label="Tiempo total caído" value={statistics.tiempo_total_caido ?? '—'} />
+              <Metric label="Última caída" value={formatRelativeDateTime(statistics.ultima_caida)} />
+              <Metric label="Última recuperación" value={formatRelativeDateTime(statistics.ultima_recuperacion)} />
+              <Metric label="Duración promedio" value={statistics.duracion_promedio ?? '—'} />
+              <Metric label="Mayor caída" value={statistics.mayor_caida ?? '—'} />
+            </dl>
+            <div className="border-t border-slate-100 px-4 py-2.5 dark:border-slate-800">
+              <p className="text-[11px] font-semibold tracking-[0.12em] text-slate-500 uppercase">Últimos 30 días</p>
+              <dl className="mt-1 grid grid-cols-3">
+                <Metric label="Caídas" value={String(statistics.ultimos_30_dias.caidas)} />
+                <Metric label="Duración total" value={statistics.ultimos_30_dias.duracion_total ?? '—'} />
+                <Metric label="Promedio" value={statistics.ultimos_30_dias.promedio ?? '—'} />
+              </dl>
             </div>
           </section>
 
@@ -343,129 +362,104 @@ export function PaginaHistorialColegioDetalle() {
             }
           />
 
-          <section className="rounded-md border border-noc-border bg-noc-surface p-3 md:p-4">
-            <div className="mb-3">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">Historial por tipo</h2>
-              <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">{activeTab.hint}</p>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-              {HISTORY_TABS.map((tab) => {
-                const count = categoryCounts?.[tab.id] ?? 0
-                const selected = category === tab.id
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setCategory(tab.id)
+          <section className="overflow-hidden rounded-md border border-noc-border bg-noc-surface">
+            <div className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-50">Tickets del colegio</h2>
+                  <p className="mt-0.5 text-[12px] text-slate-500">{activeTab.hint}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {meta ? (
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-[12px] font-semibold text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                      {meta.total.toLocaleString('es-PE')} registro{meta.total === 1 ? '' : 's'}
+                    </span>
+                  ) : null}
+                  <Boton type="button" size="sm" variant="ghost" onClick={clearFilters}>
+                    Limpiar
+                  </Boton>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {HISTORY_TABS.map((tab) => {
+                  const count = categoryCounts?.[tab.id] ?? 0
+                  const selected = category === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setCategory(tab.id)
+                        setPage(1)
+                      }}
+                      className={`rounded-full px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                        selected
+                          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {tab.label} <span className="tabular-nums opacity-70">{count}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                <FormField label="Fecha desde">
+                  <Input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => {
+                      setDateFrom(e.target.value)
                       setPage(1)
                     }}
-                    className={`group rounded-xl border px-3.5 py-3 text-left transition duration-150 ${
-                      selected
-                        ? 'border-slate-900 bg-slate-900 text-white shadow-md shadow-slate-900/15 dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900 dark:shadow-none'
-                        : 'border-slate-200/90 bg-slate-50/80 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-800/40 dark:hover:border-slate-600 dark:hover:bg-slate-800'
-                    }`}
+                  />
+                </FormField>
+                <FormField label="Fecha hasta">
+                  <Input
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => {
+                      setDateTo(e.target.value)
+                      setPage(1)
+                    }}
+                  />
+                </FormField>
+                <FormField label="Estado">
+                  <Select
+                    value={status}
+                    onChange={(e) => {
+                      setStatus(e.target.value)
+                      setPage(1)
+                    }}
                   >
-                    <span className={`block text-[12px] font-semibold ${selected ? 'opacity-90' : 'text-slate-600 dark:text-slate-300'}`}>
-                      {tab.label}
-                    </span>
-                    <span className={`mt-1 block text-2xl font-bold tracking-tight tabular-nums ${selected ? '' : 'text-slate-950 dark:text-slate-50'}`}>
-                      {count}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          <section className="rounded-md border border-noc-border bg-noc-surface p-3 md:p-4">
-            <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-50">Filtros</h2>
-                <p className="text-[12px] text-slate-500">Acota el historial de {activeTab.label.toLowerCase()}</p>
-              </div>
-              <Boton type="button" size="sm" variant="ghost" onClick={clearFilters}>
-                Limpiar
-              </Boton>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              <FormField label="Fecha desde">
-                <Input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => {
-                    setDateFrom(e.target.value)
-                    setPage(1)
-                  }}
-                />
-              </FormField>
-              <FormField label="Fecha hasta">
-                <Input
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => {
-                    setDateTo(e.target.value)
-                    setPage(1)
-                  }}
-                />
-              </FormField>
-              <FormField label="Estado">
-                <Select
-                  value={status}
-                  onChange={(e) => {
-                    setStatus(e.target.value)
-                    setPage(1)
-                  }}
-                >
-                  <option value="ALL">Todos</option>
-                  <option value="RECOVERED">Recuperadas</option>
-                  <option value="ACTIVE">Siguen caídas</option>
-                </Select>
-              </FormField>
-              <FormField label="PEXT / PINT">
-                <Select
-                  value={scope}
-                  onChange={(e) => {
-                    setScope(e.target.value)
-                    setPage(1)
-                  }}
-                >
-                  <option value="">Todos</option>
-                  <option value="PEXT">PEXT</option>
-                  <option value="PINT">PINT</option>
-                </Select>
-              </FormField>
-              <FormField label="Buscar ticket">
-                <Input
-                  value={ticketSearch}
-                  onChange={(e) => {
-                    setTicketSearch(e.target.value)
-                    setPage(1)
-                  }}
-                  placeholder="TGS_258839_1…"
-                />
-              </FormField>
-            </div>
-          </section>
-
-          <section className="overflow-hidden rounded-md border border-noc-border bg-noc-surface">
-            <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold tracking-tight text-slate-950 dark:text-slate-50">
-                    {activeTab.label}
-                    <span className="ml-2 text-sm font-medium text-slate-400">· tickets</span>
-                  </h2>
-                  <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
-                    El ticket TGS nace al gestionar. Cada apartado muestra solo ese tipo. Puedes volver a descargar la
-                    imagen del ticket con el ícono verde.
-                  </p>
-                </div>
-                {meta ? (
-                  <span className="rounded-full bg-slate-100 px-3 py-1 text-[12px] font-semibold text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
-                    {meta.total.toLocaleString('es-PE')} registro{meta.total === 1 ? '' : 's'}
-                  </span>
-                ) : null}
+                    <option value="ALL">Todos</option>
+                    <option value="RECOVERED">Recuperadas</option>
+                    <option value="ACTIVE">Siguen caídas</option>
+                  </Select>
+                </FormField>
+                <FormField label="PEXT / PINT">
+                  <Select
+                    value={scope}
+                    onChange={(e) => {
+                      setScope(e.target.value)
+                      setPage(1)
+                    }}
+                  >
+                    <option value="">Todos</option>
+                    <option value="PEXT">PEXT</option>
+                    <option value="PINT">PINT</option>
+                  </Select>
+                </FormField>
+                <FormField label="Buscar ticket">
+                  <Input
+                    value={ticketSearch}
+                    onChange={(e) => {
+                      setTicketSearch(e.target.value)
+                      setPage(1)
+                    }}
+                    placeholder="TGS_258839_1…"
+                  />
+                </FormField>
               </div>
               {pngError ? <p className="mt-3 text-sm text-red-600">{pngError}</p> : null}
             </div>
@@ -622,16 +616,18 @@ export function PaginaHistorialColegioDetalle() {
                                 {isAdmin ? (
                                   <button
                                     type="button"
-                                    title="Editar categoría (solo admin)"
-                                    aria-label={`Editar categoría ${row.ticket_code ?? row.id}`}
+                                    title="Editar caso cerrado (solo admin)"
+                                    aria-label={`Editar caso ${row.ticket_code ?? row.id}`}
                                     className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-slate-700 transition hover:border-slate-200 hover:bg-slate-100 dark:text-slate-200 dark:hover:border-slate-700 dark:hover:bg-slate-800"
                                     onClick={() => {
                                       setEditError(null)
+                                      setConfirmCause(null)
                                       setEditRow(row)
                                       setEditCategory(row.category ?? 'caidas_normales')
                                       setEditCauseGroup(row.root_cause_group_code ?? '')
                                       setEditCauseCode(row.root_cause_code ?? '')
                                       setEditDetail(row.detail_text ?? '')
+                                      setEditLista(row.lista_estado ?? '')
                                     }}
                                   >
                                     <Pencil className="h-4 w-4" aria-hidden />
@@ -698,17 +694,19 @@ export function PaginaHistorialColegioDetalle() {
       ) : null}
 
       {editRow ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4">
           <form
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900"
+            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900"
             onSubmit={(e) => {
               e.preventDefault()
-              reclassify.mutate()
+              if (confirmCause === 'clear') requestSave('clear')
+              else if (confirmCause === 'incomplete') requestSave('keep')
+              else requestSave()
             }}
           >
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Editar caso</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Solo administradores. Corrige categoría, causa raíz y detalle
+              Solo administradores. Corrige categoría, causa, estado de lista, comentario, detalle de evento e imágenes
               {editRow.ticket_code ? ` · ${editRow.ticket_code}` : ''}.
             </p>
             <div className="mt-4 space-y-4">
@@ -728,11 +726,25 @@ export function PaginaHistorialColegioDetalle() {
                 groupCode={editCauseGroup}
                 causeCode={editCauseCode}
                 onGroupChange={(next) => {
+                  setConfirmCause(null)
                   setEditCauseGroup(next)
                   setEditCauseCode('')
                 }}
-                onCauseChange={(next) => setEditCauseCode(next)}
+                onCauseChange={(next) => {
+                  setConfirmCause(null)
+                  setEditCauseCode(next)
+                }}
               />
+              <FormField label="Estado de lista">
+                <Select value={editLista} onChange={(e) => setEditLista(e.target.value)}>
+                  <option value="">Sin estado de lista</option>
+                  {LISTA_ESTADO_OPTIONS.map((estado) => (
+                    <option key={estado} value={estado}>
+                      {estado}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
               <FormField label="Detalle / comentario">
                 <textarea
                   className={detailTextareaClass}
@@ -741,19 +753,58 @@ export function PaginaHistorialColegioDetalle() {
                   placeholder="Reemplaza el texto incorrecto (ej. comentario de ONU / led rojo)"
                 />
               </FormField>
+              {incidentEdit.isLoading ? (
+                <p className="text-sm text-slate-500">Cargando detalle de evento…</p>
+              ) : incidentEdit.isError ? (
+                <p className="text-sm text-red-600">
+                  No se pudo cargar el detalle de evento. El comentario igual se puede guardar.
+                </p>
+              ) : incidentEdit.data ? (
+                <PanelInformeVisita
+                  ref={visitRef}
+                  incidentId={editRow.id}
+                  ticket={incidentEdit.data.ticket}
+                  schoolName={incidentEdit.data.colegio.local_educativo ?? school?.local_educativo ?? null}
+                  tss={incidentEdit.data.colegio.current_sequence}
+                  readOnly={false}
+                  embedded
+                  onSaved={() => {}}
+                />
+              ) : null}
+              <EditEvidencias incidentId={editRow.id} />
             </div>
+            {confirmCause ? (
+              <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100">
+                <p className="font-medium">
+                  {confirmCause === 'clear'
+                    ? 'La causa raíz quedará vacía.'
+                    : 'Grupo y causa raíz no están completos.'}
+                </p>
+                <p className="mt-1 text-[13px] leading-snug">
+                  {confirmCause === 'clear'
+                    ? 'Si aceptas, se borra la causa y se guardan el comentario, el detalle de evento y el resto. Luego se cierra esta ventana.'
+                    : 'Si aceptas, la causa raíz se queda como está y se guardan el comentario, el detalle de evento y el resto. Luego se cierra esta ventana.'}
+                </p>
+              </div>
+            ) : null}
             {editError ? <p className="mt-3 text-sm text-red-600">{editError}</p> : null}
             <div className="mt-4 flex justify-end gap-2">
               <Boton
                 type="button"
                 variant="secondary"
                 disabled={reclassify.isPending}
-                onClick={() => setEditRow(null)}
+                onClick={() => {
+                  if (confirmCause) {
+                    setConfirmCause(null)
+                    return
+                  }
+                  setEditRow(null)
+                }}
               >
-                Cancelar
+                {confirmCause ? 'Seguir editando' : 'Cancelar'}
               </Boton>
-              <Boton type="submit" loading={reclassify.isPending}>
-                Guardar
+              <Boton type="submit" loading={reclassify.isPending} disabled={incidentEdit.isLoading}>
+                {confirmCause ? 'Aceptar y guardar' : 'Guardar'}
               </Boton>
             </div>
           </form>
@@ -763,66 +814,33 @@ export function PaginaHistorialColegioDetalle() {
   )
 }
 
+function EditEvidencias({ incidentId }: { incidentId: number }) {
+  const attachments = useQuery({
+    queryKey: ['incidents', incidentId, 'attachments'],
+    queryFn: () => endpoints.listAttachments(incidentId),
+  })
+
+  return (
+    <PanelAdjuntosEvidencia
+      incidentId={incidentId}
+      attachments={attachments.data?.data ?? []}
+      readOnly={false}
+    />
+  )
+}
+
 const histTh =
   'px-3 py-3 text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase dark:text-slate-400'
 
 const histTd = 'px-3 py-3 align-top text-slate-700 dark:text-slate-300'
 
-function KpiCard({
-  label,
-  value,
-  icon,
-  tone = 'neutral',
-}: {
-  label: string
-  value: number | string
-  icon: ReactNode
-  tone?: StatusTone
-}) {
+function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <article className="group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:shadow-none">
-      <div className={`absolute inset-y-0 left-0 w-1 ${toneBar[tone]}`} aria-hidden />
-      <div className="flex items-start gap-3 pl-1.5">
-        <div
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${statusTone[tone].iconBg}`}
-          aria-hidden
-        >
-          <span className="inline-flex h-4 w-4 items-center justify-center [&>svg]:h-4 [&>svg]:w-4">
-            {icon}
-          </span>
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[10px] font-semibold tracking-[0.12em] text-slate-500 uppercase dark:text-slate-400">
-            {label}
-          </p>
-          <p className="mt-1 truncate text-lg font-bold tracking-tight text-slate-950 tabular-nums sm:text-xl dark:text-slate-50">
-            {typeof value === 'number' ? value.toLocaleString('es-PE') : value}
-          </p>
-        </div>
-      </div>
-    </article>
-  )
-}
-
-const toneBar: Record<StatusTone, string> = {
-  success: 'bg-emerald-500',
-  warning: 'bg-amber-500',
-  danger: 'bg-red-500',
-  info: 'bg-blue-500',
-  cyan: 'bg-cyan-500',
-  indigo: 'bg-indigo-500',
-  neutral: 'bg-slate-300 dark:bg-slate-600',
-}
-
-function PeriodStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="px-5 py-4">
-      <p className="text-[11px] font-semibold tracking-[0.12em] text-slate-500 uppercase dark:text-slate-400">
-        {label}
-      </p>
-      <p className="mt-1 text-lg font-bold tracking-tight text-slate-950 tabular-nums dark:text-slate-50">
+    <div className="min-w-0 px-4 py-3">
+      <dt className="truncate text-[10px] font-semibold tracking-[0.12em] text-slate-500 uppercase">{label}</dt>
+      <dd className="mt-0.5 truncate text-[15px] font-semibold tabular-nums text-slate-950 dark:text-slate-50">
         {value}
-      </p>
+      </dd>
     </div>
   )
 }

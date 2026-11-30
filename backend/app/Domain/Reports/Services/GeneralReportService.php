@@ -375,6 +375,29 @@ class GeneralReportService
             });
         }
 
+        if (! empty($filters['causa_codigo'])) {
+            $code = strtoupper(trim((string) $filters['causa_codigo']));
+            $query->where(function (Builder $q) use ($code) {
+                $q->whereRaw("UPPER(TRIM(COALESCE(root_cause_code, ''))) = ?", [$code])
+                    ->orWhereHas('serviceTicket', function (Builder $t) use ($code) {
+                        $t->whereRaw("UPPER(TRIM(COALESCE(cause_code, ''))) = ?", [$code]);
+                    });
+            });
+        } elseif (! empty($filters['causa_grupo'])) {
+            $group = strtoupper(trim((string) $filters['causa_grupo']));
+            $codes = RootCauseLegend::codesForGroup($group);
+            $query->where(function (Builder $q) use ($group, $codes) {
+                $q->whereRaw("UPPER(TRIM(COALESCE(root_cause_group_code, ''))) = ?", [$group]);
+                if ($codes !== []) {
+                    $marks = implode(',', array_fill(0, count($codes), '?'));
+                    $q->orWhereRaw("UPPER(TRIM(COALESCE(root_cause_code, ''))) IN ($marks)", $codes);
+                    $q->orWhereHas('serviceTicket', function (Builder $t) use ($codes, $marks) {
+                        $t->whereRaw("UPPER(TRIM(COALESCE(cause_code, ''))) IN ($marks)", $codes);
+                    });
+                }
+            });
+        }
+
         if (! empty($filters['cerrado_por'])) {
             $closer = mb_strtolower(trim((string) $filters['cerrado_por']));
             $query->whereHas('serviceTicket', function (Builder $t) use ($closer) {

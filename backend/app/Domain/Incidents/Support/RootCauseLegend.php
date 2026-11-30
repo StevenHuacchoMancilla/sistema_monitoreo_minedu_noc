@@ -69,6 +69,25 @@ final class RootCauseLegend
     /**
      * @return array{group_code: string, group_name: string, code: string, segment: string, cause: string, when: string, attention: ?string, agent: string}|null
      */
+    /**
+     * @return list<string>
+     */
+    public static function codesForGroup(string $groupCode): array
+    {
+        $groupCode = strtoupper(trim($groupCode));
+        if ($groupCode === '') {
+            return [];
+        }
+        $codes = [];
+        foreach (self::all() as $row) {
+            if (strtoupper($row['group_code']) === $groupCode) {
+                $codes[] = strtoupper($row['code']);
+            }
+        }
+
+        return array_values(array_unique($codes));
+    }
+
     public static function findByCode(string $code): ?array
     {
         $code = strtoupper(trim($code));

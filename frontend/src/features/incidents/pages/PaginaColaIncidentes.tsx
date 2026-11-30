@@ -219,6 +219,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
   const isPendienteCierre = kind === 'pendiente-cierre'
   const isPolished = isGraves || isPendienteCierre
   const showEnergyCol = isPendienteCierre || isGraves
+  const showNodoCol = isPendienteCierre || isGraves
   const showQueueFilters = isPendienteCierre
 
   useEffect(() => {
@@ -737,7 +738,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
         {rows.length > 0 ? (
           <DataTableContainer className={isPolished ? 'rounded-xl border-slate-200/80 shadow-none dark:border-slate-800' : ''}>
             <table
-              className={`${tableClassName}${isPendienteCierre ? ' table-fixed' : ''}${isPolished ? ' min-w-[1080px]' : ''}`}
+              className={`${tableClassName}${isPendienteCierre ? ' table-fixed' : ''}${isGraves ? ' min-w-[1180px]' : isPolished ? ' min-w-[1080px]' : ''}`}
               style={isPendienteCierre ? { minWidth: canSelectMany ? 1280 : 1180 } : undefined}
             >
               {isPendienteCierre ? (
@@ -761,6 +762,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                   <col className="w-[8rem]" />
                   <col />
                   <col className="w-[9rem]" />
+                  <col className="w-[8rem]" />
                   <col className="w-[8.5rem]" />
                   <col className="w-[8rem]" />
                   <col className="w-[12rem]" />
@@ -798,7 +800,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                   ) : null}
                   <th className={thCell}>Local</th>
                   <th className={thCell}>Ubicación</th>
-                  {isPendienteCierre ? (
+                  {showNodoCol ? (
                     <th className={thCell} title="Nodo o POP del colegio">
                       Nodo/POP
                     </th>
@@ -903,7 +905,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                           {row.distrito ?? '—'}
                         </Truncate>
                       </td>
-                      {isPendienteCierre ? (
+                      {showNodoCol ? (
                         <td className={tdCell}>
                           <Truncate title={row.nodo_pop ?? undefined}>{row.nodo_pop?.trim() || '—'}</Truncate>
                         </td>

@@ -41,6 +41,7 @@ import type {
 } from '../types/reporteGeneral'
 import { GENERAL_MINEDU_OPTIONS } from '../types/reporteGeneral'
 import { LISTA_ESTADO_OPTIONS } from '../types/reporteOperativo'
+import { causesForGroup, rootCauseGroups } from '../../incidents/components/SelectorCausaRaiz'
 
 const PER_PAGE_OPTIONS = [25, 50, 100] as const
 
@@ -132,6 +133,10 @@ export function PaginaReporteGeneral() {
   const [seguimiento, setSeguimiento] = useState('')
   const [tecnologia, setTecnologia] = useState('')
   const [cerradoPor, setCerradoPor] = useState('')
+  const [causeGroup, setCauseGroup] = useState('')
+  const [causeCode, setCauseCode] = useState('')
+  const causeGroups = useMemo(() => rootCauseGroups(), [])
+  const causeOptions = useMemo(() => causesForGroup(causeGroup), [causeGroup])
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState<(typeof PER_PAGE_OPTIONS)[number]>(50)
   const [exporting, setExporting] = useState(false)
@@ -149,6 +154,8 @@ export function PaginaReporteGeneral() {
       estado: estado || undefined,
       seguimiento: seguimiento || undefined,
       tecnologia: tecnologia.trim() || undefined,
+      causa_grupo: causeGroup || undefined,
+      causa_codigo: causeCode || undefined,
       cerrado_por: cerradoPor || undefined,
     }
     if (period === 'day') base.day = day
@@ -157,7 +164,7 @@ export function PaginaReporteGeneral() {
       base.to = to
     }
     return base
-  }, [period, day, from, to, search, provincia, distrito, mineduSelected, estado, seguimiento, tecnologia, cerradoPor])
+  }, [period, day, from, to, search, provincia, distrito, mineduSelected, estado, seguimiento, tecnologia, causeGroup, causeCode, cerradoPor])
 
   const toggleMinedu = (value: GeneralReportMinedu) => {
     setMineduSelected((prev) =>
@@ -217,6 +224,8 @@ export function PaginaReporteGeneral() {
     setEstado('ACTIVO')
     setSeguimiento('')
     setTecnologia('')
+    setCauseGroup('')
+    setCauseCode('')
     setCerradoPor('')
     setPage(1)
     setPerPage(50)
@@ -438,6 +447,34 @@ export function PaginaReporteGeneral() {
 
           <FormField label="Tecnología">
             <Input value={tecnologia} onChange={(e) => setTecnologia(e.target.value)} placeholder="GPON, P2P…" />
+          </FormField>
+
+          <FormField label="Grupo de causa">
+            <Select
+              value={causeGroup}
+              onChange={(e) => {
+                setCauseGroup(e.target.value)
+                setCauseCode('')
+              }}
+            >
+              <option value="">Todos los grupos</option>
+              {causeGroups.map((group) => (
+                <option key={group.code} value={group.code}>
+                  {group.label}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+
+          <FormField label="Causa raíz">
+            <Select value={causeCode} disabled={!causeGroup} onChange={(e) => setCauseCode(e.target.value)}>
+              <option value="">{causeGroup ? 'Todas las causas del grupo' : 'Primero el grupo'}</option>
+              {causeOptions.map((row) => (
+                <option key={row.code} value={row.code}>
+                  {row.code} · {row.cause}
+                </option>
+              ))}
+            </Select>
           </FormField>
 
           <FormField

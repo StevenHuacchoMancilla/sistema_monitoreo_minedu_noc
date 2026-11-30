@@ -121,6 +121,7 @@ class SchoolHistoryController extends Controller
             'root_cause_group_code' => ['nullable', 'string', 'max:8'],
             'root_cause_code' => ['nullable', 'string', 'max:16'],
             'detail' => ['nullable', 'string', 'max:5000'],
+            'lista_estado' => ['nullable', 'string', Rule::in(\App\Enums\ListaLleeEstado::values())],
         ]);
 
         $userId = (int) ($request->user()?->id ?? 0);

@@ -49,6 +49,7 @@ export function updateHistoryIncidentCategory(
     root_cause_group_code?: string | null
     root_cause_code?: string | null
     detail?: string | null
+    lista_estado?: string | null
   },
 ) {
   return apiPut<{
@@ -59,6 +60,7 @@ export function updateHistoryIncidentCategory(
       root_cause_group_code?: string | null
       root_cause_code?: string | null
       detail_text?: string | null
+      lista_estado?: string | null
       unchanged?: boolean
     }
   }>(`/history/incidents/${incidentId}/category`, body)
