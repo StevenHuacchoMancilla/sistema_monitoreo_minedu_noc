@@ -1006,7 +1006,11 @@ export function PaginaCaidasActivas({
       ) : null}
 
       {comentariosPanel ? (
-        <PanelComentariosIncidente panel={comentariosPanel} onClose={() => setComentariosPanel(null)} />
+        <PanelComentariosIncidente
+          panel={comentariosPanel}
+          onClose={() => setComentariosPanel(null)}
+          showEvidence
+        />
       ) : null}
 
       <ModalRegistrarCaidaEnlace

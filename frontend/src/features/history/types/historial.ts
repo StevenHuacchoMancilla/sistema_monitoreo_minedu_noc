@@ -32,6 +32,8 @@ export type PaginatedMeta = {
 export type SchoolHistorySummaryRow = {
   school_id: number
   cid: string | null
+  tss?: number | null
+  energy_type?: string | null
   local_educativo: string | null
   codigo_local: string | null
   provincia: string | null

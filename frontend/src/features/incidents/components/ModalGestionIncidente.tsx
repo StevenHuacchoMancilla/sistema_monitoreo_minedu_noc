@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronRight, Clock3, ExternalLink, History, MapPin, Phone, Radio, Timer, X } from 'lucide-react'
 import { endpoints } from '../../../api/endpoints'
-import { ClassificationBadge, FollowupBadge, PrtgStatusBadge } from '../../../components/monitoring/InsigniasEstado'
+import { FollowupBadge, PrtgStatusBadge } from '../../../components/monitoring/InsigniasEstado'
 import { Insignia } from '../../../components/ui/InsigniaSuave'
 import { Boton } from '../../../components/ui/Boton'
 import { DialogoConfirmar } from '../../../components/ui/DialogoConfirmar'
@@ -1352,30 +1352,50 @@ function ContactsPanel({
   )
 }
 
+function stripGestionPrefix(text: string): string {
+  return text
+    .replace(/^Actualización:\s*/iu, '')
+    .replace(/^(Caída de enlace|Queja|Requerimiento|Gestión)[^\n]*·\s*/iu, '')
+    .trim()
+}
+
 function RecentManagements({ managements }: { managements: NonNullable<IncidentDetail['managements']> }) {
-  if (managements.length === 0) {
+  const comments = managements
+    .map((m) => {
+      const source = String(m.detail || m.observation || '').trim()
+      if (!source || /^Actualización:\s*/iu.test(source)) return null
+      const text = stripGestionPrefix(source)
+      if (!text) return null
+      return {
+        id: m.id,
+        at: m.created_at,
+        by: m.created_by_name,
+        text,
+      }
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry != null)
+
+  if (comments.length === 0) {
     return (
       <p className="px-1 text-[12px] text-slate-500 dark:text-slate-400">
-        Aún no hay gestiones. Agrega detalle u observación para el seguimiento (la razón MINEDU es opcional).
+        Aún no hay comentarios de seguimiento. Escribe el detalle u observación y guarda (la razón MINEDU es opcional).
       </p>
     )
   }
+
   return (
-    <Panel title={`Historial de seguimiento (${managements.length})`}>
+    <Panel title={`Historial de seguimiento (${comments.length})`}>
+      <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">
+        Solo comentarios del operador. Los cambios de estado quedan en el expediente del ticket.
+      </p>
       <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
-        {managements.map((m) => (
+        {comments.map((m) => (
           <li key={m.id} className="rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-semibold text-slate-500 tabular-nums">{formatDateTime(m.created_at)}</span>
-              <ClassificationBadge classification={m.classification} label={m.classification_label} colorKey={m.color_key} />
-              {m.scope ? <span className="font-semibold text-slate-600 dark:text-slate-300">{m.scope}</span> : null}
-              {m.created_by_name ? <span className="text-slate-500">· {m.created_by_name}</span> : null}
+              <span className="font-semibold text-slate-500 tabular-nums">{formatDateTime(m.at)}</span>
+              {m.by ? <span className="text-slate-500">· {m.by}</span> : null}
             </div>
-            {m.contact_name_snapshot ? (
-              <p className="mt-1 text-slate-600 dark:text-slate-300">Contacto: {m.contact_name_snapshot}</p>
-            ) : null}
-            {m.detail ? <p className="mt-1 text-slate-700 dark:text-slate-300">{m.detail}</p> : null}
-            {m.observation ? <p className="text-slate-500 dark:text-slate-400">{m.observation}</p> : null}
+            <p className="mt-1 whitespace-pre-line text-slate-700 dark:text-slate-300">{m.text}</p>
           </li>
         ))}
       </ul>

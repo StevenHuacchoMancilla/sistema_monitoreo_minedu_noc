@@ -9,20 +9,24 @@
     <script>
       ;(function () {
         try {
-          var key = 'noc.theme'
-          var stored = localStorage.getItem(key)
-          var dark
-          if (stored === 'dark') dark = true
-          else if (stored === 'light') dark = false
-          else {
-            // system u otro → preferencia del SO, y persistir claro/oscuro
-            dark = window.matchMedia('(prefers-color-scheme: dark)').matches
-            try {
-              localStorage.setItem(key, dark ? 'dark' : 'light')
-            } catch (e2) {}
+          var stored = localStorage.getItem('noc.theme')
+          var darkById = {
+            medianoche: true,
+            claro: false,
+            oceano: true,
+            grafito: true,
+            pino: true,
+            contraste: true,
           }
-          if (dark) document.documentElement.classList.add('dark')
-          document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+          var id = 'medianoche'
+          if (stored === 'dark' || stored === 'system') id = 'medianoche'
+          else if (stored === 'light') id = 'claro'
+          else if (Object.prototype.hasOwnProperty.call(darkById, stored)) id = stored
+          var dark = darkById[id]
+          var root = document.documentElement
+          root.dataset.theme = id
+          root.classList.toggle('dark', dark)
+          root.style.colorScheme = dark ? 'dark' : 'light'
         } catch (e) {}
       })()
     </script>

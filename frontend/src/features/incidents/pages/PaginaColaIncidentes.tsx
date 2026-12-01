@@ -738,7 +738,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
         {rows.length > 0 ? (
           <DataTableContainer className={isPolished ? 'rounded-xl border-slate-200/80 shadow-none dark:border-slate-800' : ''}>
             <table
-              className={`${tableClassName}${isPendienteCierre ? ' table-fixed' : ''}${isGraves ? ' min-w-[1180px]' : isPolished ? ' min-w-[1080px]' : ''}`}
+              className={`${tableClassName}${isPendienteCierre ? ' table-fixed' : ''}${isGraves ? ' min-w-[1260px]' : isPolished ? ' min-w-[1080px]' : ''}`}
               style={isPendienteCierre ? { minWidth: canSelectMany ? 1280 : 1180 } : undefined}
             >
               {isPendienteCierre ? (
@@ -765,7 +765,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                   <col className="w-[8rem]" />
                   <col className="w-[8.5rem]" />
                   <col className="w-[8rem]" />
-                  <col className="w-[12rem]" />
+                  <col className="w-[14rem]" />
                 </colgroup>
               ) : null}
               <thead className={isPolished ? 'border-b border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-950/50' : theadClassName}>
@@ -954,11 +954,11 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                         <IsoDateTimeCell value={markedAt} />
                       </td>
                       <td className={tdActionCell}>
-                        <div className="inline-flex flex-nowrap items-center justify-end gap-1">
+                        <div className="inline-flex max-w-[11.5rem] flex-wrap items-center justify-end gap-1 sm:max-w-none sm:flex-nowrap">
                           {isPendienteCierre ? (
                             <>
                               <BotonIcono
-                                label="Ver detalle (todos los comentarios)"
+                                label="Ver detalle (comentarios y fotos)"
                                 onClick={() =>
                                   setComentariosPanel({
                                     incidentId: row.incident_id,
@@ -973,7 +973,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                                 <MessageSquareText className="h-4 w-4" aria-hidden />
                               </BotonIcono>
                               <BotonIcono
-                                label="Detalle de evento"
+                                label="Ver detalle de evento"
                                 onClick={() =>
                                   setComentariosPanel({
                                     incidentId: row.incident_id,
@@ -1016,12 +1016,42 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                           ) : (
                             <>
                               <BotonIcono
+                                label="Ver detalle (comentarios y fotos)"
+                                onClick={() =>
+                                  setComentariosPanel({
+                                    incidentId: row.incident_id,
+                                    kind: 'detalle',
+                                    cid: row.cid,
+                                    local: row.local_educativo,
+                                    ticket: row.ticket_code,
+                                  })
+                                }
+                                className="!size-8 text-sky-700 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:outline-none dark:text-sky-300"
+                              >
+                                <MessageSquareText className="h-4 w-4" aria-hidden />
+                              </BotonIcono>
+                              <BotonIcono
+                                label="Ver detalle de evento"
+                                onClick={() =>
+                                  setComentariosPanel({
+                                    incidentId: row.incident_id,
+                                    kind: 'evento',
+                                    cid: row.cid,
+                                    local: row.local_educativo,
+                                    ticket: row.ticket_code,
+                                  })
+                                }
+                                className="!size-8 text-violet-700 focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:outline-none dark:text-violet-300"
+                              >
+                                <ScrollText className="h-4 w-4" aria-hidden />
+                              </BotonIcono>
+                              <BotonIcono
                                 label={
                                   showingClosedGraves
-                                    ? 'Ver detalle'
+                                    ? 'Abrir gestión'
                                     : canManage
                                       ? 'Gestionar'
-                                      : 'Ver detalle'
+                                      : 'Abrir gestión'
                                 }
                                 onClick={() => setManageId(row.incident_id)}
                                 className="!size-8 text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:text-blue-300"
@@ -1040,7 +1070,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                               >
                                 <FileText className="h-4 w-4" aria-hidden />
                               </Link>
-                              {canManage && !showingClosedGraves ? (
+                              {canManage && !showingClosedGraves && kind !== 'graves' ? (
                                 <BotonIcono
                                   label={hasTicket ? 'Ticket / evento' : 'Generar ticket'}
                                   onClick={() => setTicketRow(row)}
@@ -1122,7 +1152,9 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                 <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
                   {isPendienteCierre
                     ? 'Iconos: ver comentarios, detalle de evento, seguir caso, mantener en gestión y cerrar ticket.'
-                    : 'Incluye tipo de energía del colegio para priorizar atención en campo.'}
+                    : isGraves
+                      ? 'Ver detalle y detalle de evento muestran comentarios y fotos. El expediente completo sigue en el ojito / ficha del caso.'
+                      : 'Incluye tipo de energía del colegio para priorizar atención en campo.'}
                 </p>
               </div>
               <span className="rounded-full bg-slate-100 px-3 py-1 text-[12px] font-semibold text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
@@ -1162,7 +1194,11 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
       ) : null}
 
       {comentariosPanel ? (
-        <PanelComentariosIncidente panel={comentariosPanel} onClose={() => setComentariosPanel(null)} />
+        <PanelComentariosIncidente
+          panel={comentariosPanel}
+          onClose={() => setComentariosPanel(null)}
+          showEvidence
+        />
       ) : null}
 
       {manageId !== null && bulkIds === null ? (

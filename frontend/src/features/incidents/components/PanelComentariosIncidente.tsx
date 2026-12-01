@@ -19,7 +19,14 @@ export type ComentariosPanelState = {
 type TimelineEntry = { at?: string; text: string; by?: string | null }
 
 function stripSystemPrefix(text: string): string {
-  return text.replace(/^(Caída de enlace|Queja|Requerimiento|Gestión)[^\n]*·\s*/iu, '').trim()
+  return text
+    .replace(/^Actualización:\s*/iu, '')
+    .replace(/^(Caída de enlace|Queja|Requerimiento|Gestión)[^\n]*·\s*/iu, '')
+    .trim()
+}
+
+function isAutoClassificationNote(raw: string): boolean {
+  return /^Actualización:\s*/iu.test(raw.trim())
 }
 
 function buildGestionTimeline(detail: IncidentDetail): TimelineEntry[] {
@@ -28,7 +35,9 @@ function buildGestionTimeline(detail: IncidentDetail): TimelineEntry[] {
   const seen = new Set<string>()
 
   for (const m of managements) {
-    const raw = stripSystemPrefix(String(m.detail || m.observation || '').trim())
+    const source = String(m.detail || m.observation || '').trim()
+    if (!source || isAutoClassificationNote(source)) continue
+    const raw = stripSystemPrefix(source)
     if (!raw) continue
     const key = raw.toLowerCase()
     if (seen.has(key)) continue
@@ -101,8 +110,8 @@ export function PanelComentariosIncidente({
   return createPortal(
     <div className="fixed inset-0 z-[70] flex justify-end">
       <button type="button" className="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px]" aria-label="Cerrar" onClick={onClose} />
-      <aside className="relative flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-slate-50 shadow-2xl dark:border-slate-700 dark:bg-slate-950 sm:max-w-lg">
-        <header className="border-b border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
+      <aside className="relative flex h-[100dvh] w-full max-w-full flex-col border-l border-slate-200 bg-slate-50 shadow-2xl dark:border-slate-700 dark:bg-slate-950 sm:max-w-md md:max-w-lg">
+        <header className="border-b border-slate-200 bg-white px-4 py-3 sm:px-5 sm:py-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="mb-2 inline-flex flex-wrap items-center gap-2">
@@ -145,7 +154,7 @@ export function PanelComentariosIncidente({
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
           {detail.isLoading ? (
             <p className="text-sm text-slate-500">Cargando comentarios…</p>
           ) : detail.isError ? (
@@ -163,7 +172,7 @@ export function PanelComentariosIncidente({
                         {entry.by ? <span className="font-medium normal-case text-slate-400">· {entry.by}</span> : null}
                       </p>
                     ) : null}
-                    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-[13px] leading-relaxed text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-[13px] leading-relaxed break-words text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                       {entry.text}
                     </div>
                   </li>
@@ -218,7 +227,7 @@ function EvidenceStrip({ attachments }: { attachments: IncidentAttachment[] }) {
           No se subieron imágenes en este ticket.
         </p>
       ) : (
-        <ul className="grid grid-cols-2 gap-2">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-2">
           {photos.map((item) => (
             <li key={item.id} className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
               <button
@@ -226,7 +235,7 @@ function EvidenceStrip({ attachments }: { attachments: IncidentAttachment[] }) {
                 className="block w-full bg-slate-100 text-left dark:bg-slate-900"
                 onClick={() => setPreview(item)}
               >
-                <img src={item.url} alt={item.original_name} className="h-28 w-full object-cover" loading="lazy" />
+                <img src={item.url} alt={item.original_name} className="h-24 w-full object-cover sm:h-28" loading="lazy" />
               </button>
               <p className="truncate px-2 py-1.5 text-[11px] text-slate-600 dark:text-slate-300" title={item.original_name}>
                 {item.original_name}

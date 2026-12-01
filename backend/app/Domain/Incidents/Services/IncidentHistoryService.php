@@ -81,6 +81,8 @@ class IncidentHistoryService
                 'schools.id as school_id',
                 'schools.local_educativo',
                 'schools.codigo_local',
+                'schools.current_sequence',
+                'schools.energy_type',
                 'schools.provincia as admin_provincia',
                 'schools.distrito as admin_distrito',
                 'na.cid',
@@ -145,6 +147,8 @@ class IncidentHistoryService
             return [
                 'school_id' => (int) $row->school_id,
                 'cid' => $row->cid,
+                'tss' => $row->current_sequence !== null ? (int) $row->current_sequence : null,
+                'energy_type' => $row->energy_type,
                 'local_educativo' => $row->local_educativo,
                 'codigo_local' => $row->codigo_local,
                 'provincia' => $province,

@@ -12,6 +12,7 @@ import { DisenoApp } from '../../../layouts/DisenoApp'
 import { SectionCard } from '../../../components/ui/Tarjeta'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/ui/Estados'
 import { PrtgStatusBadge } from '../../../components/monitoring/InsigniasEstado'
+import { InsigniaEnergia } from '../../../components/monitoring/InsigniaEnergia'
 import { EncabezadoPagina } from '../../../components/ui/EncabezadoPagina'
 import {
   DataTableContainer,
@@ -177,11 +178,13 @@ export function PaginaHistorialColegios() {
         {rows.length > 0 ? (
           <>
             <DataTableContainer>
-              <table className={`${tableClassName} table-fixed`} style={{ minWidth: 880 }}>
+              <table className={`${tableClassName} table-fixed`} style={{ minWidth: 1080 }}>
                 <thead className={theadClassName}>
                   <tr>
                     <th className={`${thClassName} w-[4.5rem]`}>CID</th>
+                    <th className={`${thClassName} w-[3.75rem]`}>TSS</th>
                     <th className={thClassName}>Local educativo</th>
+                    <th className={`${thClassName} w-[8.5rem]`}>Energía</th>
                     <th className={`${thClassName} w-[4.5rem]`}>Caídas</th>
                     <th className={`${thClassName} w-[5rem]`}>Recup.</th>
                     <th className={`${thClassName} hidden md:table-cell w-[7rem]`}>Tiempo caído</th>
@@ -199,11 +202,17 @@ export function PaginaHistorialColegios() {
                       <td className={`${tdClassName} font-medium tabular-nums text-slate-900 dark:text-slate-100`}>
                         {row.cid ?? '—'}
                       </td>
+                      <td className={`${tdClassName} font-semibold tabular-nums text-slate-900 dark:text-slate-100`}>
+                        {row.tss ?? '—'}
+                      </td>
                       <td className={tdClassName}>
                         <Truncate title={row.local_educativo}>
                           {row.codigo_local ? `${row.codigo_local} · ` : ''}
                           {row.local_educativo}
                         </Truncate>
+                      </td>
+                      <td className={tdClassName}>
+                        <InsigniaEnergia energy={row.energy_type} size="sm" />
                       </td>
                       <td className={`${tdClassName} tabular-nums`}>{row.caidas}</td>
                       <td className={`${tdClassName} tabular-nums text-emerald-700 dark:text-emerald-400`}>

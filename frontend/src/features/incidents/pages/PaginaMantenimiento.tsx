@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, ImageDown, RefreshCw, Search, Trash2, Wrench } from 'lucide-react'
+import { Download, ImageDown, MessageSquareText, RefreshCw, ScrollText, Search, Trash2, Wrench } from 'lucide-react'
 import { DisenoApp } from '../../../layouts/DisenoApp'
 import { EncabezadoPagina } from '../../../components/ui/EncabezadoPagina'
 import { TarjetaFiltro } from '../../../components/ui/TarjetaFiltro'
 import { Boton } from '../../../components/ui/Boton'
+import { BotonIcono } from '../../../components/ui/BotonIcono'
 import { DialogoConfirmar } from '../../../components/ui/DialogoConfirmar'
 import { FormField, Input, Select } from '../../../components/ui/ControlesFormulario'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/ui/Estados'
@@ -14,6 +15,10 @@ import { endpoints } from '../../../api/endpoints'
 import { usePermisos } from '../../auth/hooks/usePermisos'
 import { P } from '../../auth/permisos'
 import { inputClassName } from '../../../lib/tokensUi'
+import {
+  PanelComentariosIncidente,
+  type ComentariosPanelState,
+} from '../components/PanelComentariosIncidente'
 import { ModalGestionIncidente } from '../components/ModalGestionIncidente'
 import { descargarTicketMantenimientoPng } from '../lib/descargarTicketMantenimientoPng'
 import type { MaintenanceTicket } from '../types/mantenimiento'
@@ -44,6 +49,7 @@ export function PaginaMantenimiento() {
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(25)
   const [manageId, setManageId] = useState<number | null>(null)
+  const [comentariosPanel, setComentariosPanel] = useState<ComentariosPanelState | null>(null)
   const [deleteRow, setDeleteRow] = useState<MaintenanceTicket | null>(null)
   const [pngBusy, setPngBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -278,11 +284,43 @@ export function PaginaMantenimiento() {
                           {tab === 'ABIERTO' ? row.opened_by_name || '—' : row.closed_by_name || '—'}
                         </td>
                         <td className="px-3 py-3">
-                          <div className="flex flex-wrap items-center justify-end gap-2">
+                          <div className="flex max-w-[18rem] flex-wrap items-center justify-end gap-1.5 sm:max-w-none">
                             {row.incident_id ? (
-                              <Boton type="button" size="sm" variant="secondary" onClick={() => setManageId(row.incident_id)}>
-                                {tab === 'ABIERTO' && canManage ? 'Editar' : 'Ver'}
-                              </Boton>
+                              <>
+                                <BotonIcono
+                                  label="Ver detalle (comentarios y fotos)"
+                                  onClick={() =>
+                                    setComentariosPanel({
+                                      incidentId: row.incident_id!,
+                                      kind: 'detalle',
+                                      cid: row.cid,
+                                      local: school,
+                                      ticket: row.ticket_code,
+                                    })
+                                  }
+                                  className="!size-8 text-sky-700 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:outline-none dark:text-sky-300"
+                                >
+                                  <MessageSquareText className="h-4 w-4" aria-hidden />
+                                </BotonIcono>
+                                <BotonIcono
+                                  label="Ver detalle de evento"
+                                  onClick={() =>
+                                    setComentariosPanel({
+                                      incidentId: row.incident_id!,
+                                      kind: 'evento',
+                                      cid: row.cid,
+                                      local: school,
+                                      ticket: row.ticket_code,
+                                    })
+                                  }
+                                  className="!size-8 text-violet-700 focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:outline-none dark:text-violet-300"
+                                >
+                                  <ScrollText className="h-4 w-4" aria-hidden />
+                                </BotonIcono>
+                                <Boton type="button" size="sm" variant="secondary" onClick={() => setManageId(row.incident_id)}>
+                                  {tab === 'ABIERTO' && canManage ? 'Editar' : 'Ver'}
+                                </Boton>
+                              </>
                             ) : null}
                             <Boton
                               type="button"
@@ -356,6 +394,14 @@ export function PaginaMantenimiento() {
           </section>
         ) : null}
       </div>
+
+      {comentariosPanel ? (
+        <PanelComentariosIncidente
+          panel={comentariosPanel}
+          onClose={() => setComentariosPanel(null)}
+          showEvidence
+        />
+      ) : null}
 
       {manageId != null ? (
         <ModalGestionIncidente

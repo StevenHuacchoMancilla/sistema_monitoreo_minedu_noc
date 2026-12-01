@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ImagePlus, Trash2 } from 'lucide-react'
+import { ImagePlus, Trash2, Upload } from 'lucide-react'
 import { ApiError } from '../../../api/clienteHttp'
 import { endpoints } from '../../../api/endpoints'
 import { Boton } from '../../../components/ui/Boton'
@@ -18,6 +18,29 @@ function uploadErrorMessage(err: unknown, fileName: string): string {
   return `${fileName}: error al subir`
 }
 
+function filesFromDataTransfer(data: DataTransfer | null): File[] {
+  if (!data) return []
+  const fromList = data.files ? Array.from(data.files) : []
+  if (fromList.length > 0) return fromList
+
+  const fromItems: File[] = []
+  if (data.items) {
+    for (const item of Array.from(data.items)) {
+      if (item.kind !== 'file') continue
+      const file = item.getAsFile()
+      if (file) fromItems.push(file)
+    }
+  }
+  return fromItems
+}
+
+function onlyImages(files: File[]): { images: File[]; rejected: boolean } {
+  const images = files.filter(
+    (file) => file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(file.name),
+  )
+  return { images, rejected: files.length > 0 && images.length === 0 }
+}
+
 export function PanelAdjuntosEvidencia({
   incidentId,
   attachments,
@@ -30,8 +53,10 @@ export function PanelAdjuntosEvidencia({
   const client = useQueryClient()
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
+  const dragDepth = useRef(0)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<string | null>(null)
+  const [dragOver, setDragOver] = useState(false)
   /** Lista local para que la UI muestre la foto al instante aunque el refetch tarde. */
   const [localExtra, setLocalExtra] = useState<IncidentAttachment[]>([])
 
@@ -112,8 +137,57 @@ export function PanelAdjuntosEvidencia({
     upload.mutate(files)
   }
 
+  const acceptDroppedFiles = (data: DataTransfer | null) => {
+    const { images, rejected } = onlyImages(filesFromDataTransfer(data))
+    if (rejected) {
+      setError('Solo se aceptan imágenes JPG, PNG, WEBP o GIF.')
+      return
+    }
+    onPick(images)
+  }
+
+  const resetDrag = () => {
+    dragDepth.current = 0
+    setDragOver(false)
+  }
+
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+    <section
+      className={`rounded-xl border bg-white p-4 transition-colors dark:bg-slate-900 ${
+        dragOver
+          ? 'border-sky-500 ring-2 ring-sky-400/40 dark:border-sky-400'
+          : 'border-slate-200 dark:border-slate-800'
+      }`}
+      onDragEnter={(event) => {
+        if (readOnly || upload.isPending) return
+        event.preventDefault()
+        event.stopPropagation()
+        dragDepth.current += 1
+        setDragOver(true)
+      }}
+      onDragOver={(event) => {
+        if (readOnly || upload.isPending) return
+        event.preventDefault()
+        event.stopPropagation()
+        event.dataTransfer.dropEffect = 'copy'
+        if (!dragOver) setDragOver(true)
+      }}
+      onDragLeave={(event) => {
+        if (readOnly) return
+        event.preventDefault()
+        event.stopPropagation()
+        dragDepth.current = Math.max(0, dragDepth.current - 1)
+        if (dragDepth.current === 0) setDragOver(false)
+      }}
+      onDrop={(event) => {
+        if (readOnly) return
+        event.preventDefault()
+        event.stopPropagation()
+        resetDrag()
+        if (upload.isPending) return
+        acceptDroppedFiles(event.dataTransfer)
+      }}
+    >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-slate-100">
@@ -121,7 +195,7 @@ export function PanelAdjuntosEvidencia({
             Evidencias (imagen)
           </h3>
           <p className="mt-0.5 text-[12px] text-slate-500">
-            Puedes subir una o varias fotos a la vez (JPG, PNG, WEBP o GIF · máx. 5 MB c/u).
+            Arrastra las fotos aquí o usa el botón. JPG, PNG, WEBP o GIF · máx. 5 MB c/u.
           </p>
         </div>
         {!readOnly ? (
@@ -156,8 +230,36 @@ export function PanelAdjuntosEvidencia({
         ) : null}
       </div>
 
+      {!readOnly ? (
+        <button
+          type="button"
+          disabled={upload.isPending}
+          onClick={() => inputRef.current?.click()}
+          className={`mb-3 flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-6 text-center transition-colors ${
+            dragOver
+              ? 'border-sky-500 bg-sky-50 text-sky-800 dark:border-sky-400 dark:bg-sky-950/40 dark:text-sky-200'
+              : 'border-slate-300 bg-slate-50/70 text-slate-500 hover:border-slate-400 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-950/40 dark:hover:border-slate-500'
+          } disabled:cursor-not-allowed disabled:opacity-60`}
+        >
+          <Upload className="h-5 w-5" aria-hidden />
+          <span className="text-[13px] font-medium">
+            {upload.isPending
+              ? progress ?? 'Subiendo…'
+              : dragOver
+                ? 'Suelta para subir'
+                : 'Suelta las imágenes aquí'}
+          </span>
+          <span className="text-[11px] text-slate-400 dark:text-slate-500">
+            También puedes hacer clic o usar el botón Subir imágenes
+          </span>
+        </button>
+      ) : null}
+
       {error ? (
-        <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+        <p
+          role="alert"
+          className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+        >
           {error}
         </p>
       ) : null}
@@ -181,7 +283,10 @@ export function PanelAdjuntosEvidencia({
               </a>
               <div className="flex items-start justify-between gap-2 px-2.5 py-2">
                 <div className="min-w-0">
-                  <p className="truncate text-[12px] font-medium text-slate-800 dark:text-slate-100" title={item.original_name}>
+                  <p
+                    className="truncate text-[12px] font-medium text-slate-800 dark:text-slate-100"
+                    title={item.original_name}
+                  >
                     {item.original_name}
                   </p>
                   <p className="text-[11px] text-slate-500">
