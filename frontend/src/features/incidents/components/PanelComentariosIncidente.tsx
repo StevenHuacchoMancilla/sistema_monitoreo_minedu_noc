@@ -211,7 +211,14 @@ export function PanelComentariosIncidente({
 
 function EvidenceStrip({ attachments }: { attachments: IncidentAttachment[] }) {
   const [preview, setPreview] = useState<IncidentAttachment | null>(null)
-  const photos = attachments.filter((item) => !item.mime || item.mime.startsWith('image/'))
+  const photos = attachments.filter((item) => {
+    const mime = (item.mime ?? '').toLowerCase()
+    return !mime || mime.startsWith('image/')
+  })
+  const media = attachments.filter((item) => {
+    const mime = (item.mime ?? '').toLowerCase()
+    return mime.startsWith('audio/') || mime.startsWith('video/')
+  })
 
   return (
     <section className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
@@ -219,14 +226,28 @@ function EvidenceStrip({ attachments }: { attachments: IncidentAttachment[] }) {
         <ImagePlus className="h-3.5 w-3.5" aria-hidden />
         Evidencias
         <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-          {photos.length}
+          {attachments.length}
         </span>
       </h3>
-      {photos.length === 0 ? (
+      {media.length > 0 ? (
+        <ul className="mb-3 space-y-2">
+          {media.map((item) => (
+            <li key={item.id} className="rounded-lg border border-slate-200 px-2 py-2 dark:border-slate-700">
+              <p className="mb-1 truncate text-[11px] text-slate-600 dark:text-slate-300">{item.original_name}</p>
+              {(item.mime ?? '').startsWith('audio/') ? (
+                <audio src={item.url} controls preload="metadata" className="w-full" />
+              ) : (
+                <video src={item.url} controls preload="metadata" className="max-h-40 w-full rounded bg-black" />
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {photos.length === 0 && media.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-[13px] text-slate-500 dark:border-slate-700">
-          No se subieron imágenes en este ticket.
+          No se subieron archivos en este ticket.
         </p>
-      ) : (
+      ) : photos.length > 0 ? (
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-2">
           {photos.map((item) => (
             <li key={item.id} className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
@@ -243,7 +264,7 @@ function EvidenceStrip({ attachments }: { attachments: IncidentAttachment[] }) {
             </li>
           ))}
         </ul>
-      )}
+      ) : null}
       {preview ? (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-4" onClick={() => setPreview(null)}>
           <button

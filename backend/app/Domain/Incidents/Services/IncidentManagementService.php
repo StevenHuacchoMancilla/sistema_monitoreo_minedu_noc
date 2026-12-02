@@ -18,6 +18,7 @@ use App\Models\IncidentUpdate;
 use App\Models\SchoolContact;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\OperationalTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -375,6 +376,87 @@ class IncidentManagementService
         ])->save();
 
         return true;
+    }
+
+    /**
+     * Al cerrar con fecha elegida, el comentario nuevo (o el último ya registrado) queda con esa hora.
+     * La fecha no puede quedar antes de los demás comentarios.
+     */
+    public function alignClosingComment(
+        Incident $incident,
+        \Carbon\CarbonInterface $at,
+        ?string $comment,
+        int $userId,
+        bool $customDate,
+    ): void {
+        $comment = trim((string) $comment);
+        $rows = IncidentManagement::query()
+            ->where('incident_id', $incident->id)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+        $comments = $rows->filter(fn (IncidentManagement $row) => $this->commentBody($row) !== null)->values();
+
+        if ($comment !== '') {
+            $blocker = $comments->first(fn (IncidentManagement $row) => $row->created_at !== null && $at->lessThan($row->created_at));
+            if ($customDate && $blocker !== null) {
+                $this->rejectCloseBeforeComment($blocker);
+            }
+            $stored = OperationalTime::toStorage($at);
+            $row = IncidentManagement::query()->create([
+                'incident_id' => $incident->id,
+                'classification' => ManagementClassification::FollowUp,
+                'detail' => $comment,
+                'created_by' => $userId > 0 ? $userId : null,
+                'contact_attempted_at' => $stored,
+            ]);
+            IncidentManagement::query()->whereKey($row->id)->update([
+                'created_at' => $stored,
+                'updated_at' => $stored,
+            ]);
+
+            return;
+        }
+
+        if (! $customDate || $comments->isEmpty()) {
+            return;
+        }
+
+        $latest = $comments->last();
+        $blocker = $comments
+            ->filter(fn (IncidentManagement $row) => (int) $row->id !== (int) $latest->id)
+            ->first(fn (IncidentManagement $row) => $row->created_at !== null && $at->lessThan($row->created_at));
+        if ($blocker !== null) {
+            $this->rejectCloseBeforeComment($blocker);
+        }
+
+        $stored = OperationalTime::toStorage($at);
+        IncidentManagement::query()->whereKey($latest->id)->update([
+            'created_at' => $stored,
+            'contact_attempted_at' => $stored,
+        ]);
+    }
+
+    private function rejectCloseBeforeComment(IncidentManagement $row): void
+    {
+        $when = $row->created_at?->timezone(OperationalTime::tz())->format('d/m/Y H:i') ?? 'un comentario';
+        throw ValidationException::withMessages([
+            'closed_at' => "La fecha de cierre no puede ser anterior al comentario del {$when}.",
+        ]);
+    }
+
+    private function commentBody(IncidentManagement $row): ?string
+    {
+        $detail = trim((string) ($row->detail ?? ''));
+        $source = $detail !== '' ? $detail : trim((string) ($row->observation ?? ''));
+        if ($source === '' || preg_match('/^Actualización:\s*/iu', $source) === 1) {
+            return null;
+        }
+        $text = preg_replace('/^(Caída de enlace|Queja|Requerimiento|Gestión)[^\n]*·\s*/iu', '', $source) ?? $source;
+
+        $text = trim($text);
+
+        return $text !== '' ? $text : null;
     }
 
     private function assertUniqueOpenRequirement(Incident $incident): void

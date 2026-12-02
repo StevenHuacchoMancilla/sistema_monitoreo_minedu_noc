@@ -17,6 +17,25 @@ function formatSlaHours(seconds: number | null | undefined): string {
   return `${h} h ${String(m).padStart(2, '0')} min`
 }
 
+function slaMilestone(cap: number, used: number): string {
+  const steps = cap <= 6 * 3600 ? [2, 4, 6] : [6, 12, 18, 24, 30, 36]
+  let level = 0
+  for (const hours of steps) {
+    if (used >= hours * 3600) level = hours
+  }
+  const capHours = Math.round(cap / 3600)
+  if (cap > 0 && used >= cap) {
+    return `Cupo de ${capHours} h agotado. El mes ya suma todas las horas de SLA.`
+  }
+  if (level === 0) {
+    return cap <= 6 * 3600
+      ? 'Avisos del mes: a las 2 h, a las 4 h y al llegar a 6 h.'
+      : 'Avisos del mes: cada 6 h, hasta las 36 h.'
+  }
+  const half = cap > 0 && used >= cap / 2
+  return `Aviso de ${level} h. El mes suma las horas de cada ticket${half ? ' y ya pasó la mitad del cupo' : ''}.`
+}
+
 function currentMonthKey(): string {
   return todayLimaKey().slice(0, 7)
 }
@@ -113,7 +132,7 @@ export function PanelSlaMensualColegio({
             SLA mensual
           </h2>
           <p className="mt-0.5 text-[12px] text-slate-500">
-            Consumo por caída (08:00–16:00, menos parada). Se reinicia cada mes. Solo caídas con razón MINEDU.
+            Cada caída suma solo lo que estuvo caída de 08:00 a 16:00. La parada se resta de ese ticket. El cupo se reinicia cada mes.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
@@ -173,7 +192,7 @@ export function PanelSlaMensualColegio({
               <SummaryCard
                 label="Consumido"
                 value={formatSlaHours(query.data.used_seconds)}
-                hint={`${query.data.incidents.length} caída(s) con MINEDU`}
+                hint={`${query.data.incidents.length} caída(s) en el mes`}
               />
               <SummaryCard
                 label="Restante"
@@ -205,9 +224,12 @@ export function PanelSlaMensualColegio({
                 style={{ width: `${Math.min(100, pct)}%` }}
               />
             </div>
+            <p className="text-[12px] text-slate-500">
+              {slaMilestone(query.data.cap_seconds, query.data.used_seconds)}
+            </p>
 
             {query.data.incidents.length === 0 ? (
-              <EmptyState title="Sin consumo SLA" description="No hay caídas con razón MINEDU en este mes." />
+              <EmptyState title="Sin consumo SLA" description="No hay caídas de este colegio en el mes." />
             ) : (
               <DataTableContainer>
                 <table className="w-full border-collapse text-left text-sm">
@@ -217,6 +239,7 @@ export function PanelSlaMensualColegio({
                       <th className="px-3 py-2">Apertura</th>
                       <th className="px-3 py-2">Cierre</th>
                       <th className="px-3 py-2">MINEDU</th>
+                      <th className="px-3 py-2 text-right">Parada de este ticket</th>
                       <th className="px-3 py-2 text-right">SLA de esta caída (mes)</th>
                       <th className="px-3 py-2 text-right">Detalle</th>
                     </tr>
@@ -240,6 +263,9 @@ export function PanelSlaMensualColegio({
                         </td>
                         <td className="px-3 py-2 text-[12px] font-medium text-slate-700 dark:text-slate-200">
                           {row.minedu_reason || '—'}
+                        </td>
+                        <td className="px-3 py-2 text-right text-[12px] tabular-nums text-amber-800 dark:text-amber-300">
+                          {row.pause_label ?? '0 h 00 min'}
                         </td>
                         <td className="px-3 py-2 text-right text-[13px] font-bold tabular-nums text-indigo-700 dark:text-indigo-300">
                           {row.sla_label}

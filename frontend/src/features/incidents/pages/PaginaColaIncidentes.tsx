@@ -26,6 +26,7 @@ import { EncabezadoPagina } from '../../../components/ui/EncabezadoPagina'
 import { SectionCard } from '../../../components/ui/Tarjeta'
 import { Boton } from '../../../components/ui/Boton'
 import { DialogoConfirmar } from '../../../components/ui/DialogoConfirmar'
+import { DialogoCerrarConFecha } from '../../../components/ui/DialogoCerrarConFecha'
 import { BotonIcono } from '../../../components/ui/BotonIcono'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/ui/Estados'
 import {
@@ -46,6 +47,7 @@ import { InsigniaEnergia } from '../../../components/monitoring/InsigniaEnergia'
 import { Insignia } from '../../../components/ui/InsigniaSuave'
 import { CamposFiltroUbicacionPrtg } from '../../locations/components/CamposFiltroUbicacionPrtg'
 import { endpoints } from '../../../api/endpoints'
+import { borrarFiltro, guardarFiltro, leerFiltro } from '../../../lib/filtrosSesion'
 import { useAuth } from '../../auth/context/ContextoAuth'
 import { incidentCaseFilePath } from '../../history/api/apiHistorial'
 import { ModalGestionIncidente } from '../components/ModalGestionIncidente'
@@ -64,11 +66,24 @@ function matchesCidOrTss(row: { cid?: string | null; tss?: number | string | nul
   if (!needle) return true
   const digits = needle.replace(/\D+/g, '')
   const cid = String(row.cid ?? '').toLowerCase()
-  if (cid && (cid.includes(needle) || (digits && cid.includes(digits)))) return true
   const tss = row.tss == null || row.tss === '' ? '' : String(row.tss)
+  const short = digits !== '' && digits === needle && digits.length <= 4
+  if (short) {
+    return cid === digits || cid.startsWith(digits) || tss === digits || tss.startsWith(digits)
+  }
+  if (cid && (cid.includes(needle) || (digits && cid.includes(digits)))) return true
   if (!tss) return false
   if (digits && Number(tss) === Number(digits)) return true
   return tss.toLowerCase().includes(needle) || (digits !== '' && tss.includes(digits))
+}
+
+function cidTssRank(row: { cid?: string | null; tss?: number | string | null }, raw: string): number {
+  const digits = raw.trim().replace(/\D+/g, '')
+  const cid = String(row.cid ?? '')
+  const tss = row.tss == null || row.tss === '' ? '' : String(row.tss)
+  if (digits && (cid === digits || tss === digits)) return 0
+  if (digits && (cid.startsWith(digits) || tss.startsWith(digits))) return 1
+  return 2
 }
 
 function energyBucket(energy?: string | null): 'RED' | 'PANEL' | 'OTHER' | 'NONE' {
@@ -204,7 +219,8 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
   const [deleteReqRow, setDeleteReqRow] = useState<QueueRow | null>(null)
   const [deletingReq, setDeletingReq] = useState(false)
 
-  const [search, setSearch] = useState('')
+  const filterKey = `noc.filtros.cola.${kind}`
+  const [search, setSearch] = useState(() => leerFiltro(filterKey).search ?? '')
   const [nodoPop, setNodoPop] = useState('')
   const [energy, setEnergy] = useState('')
   const [provincia, setProvincia] = useState('')
@@ -223,10 +239,14 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
   const showQueueFilters = isPendienteCierre
 
   useEffect(() => {
+    guardarFiltro(filterKey, { search })
+  }, [filterKey, search])
+
+  useEffect(() => {
     setSelectedIds(new Set())
     setBulkIds(null)
     setBulkCloseOpen(false)
-    setSearch('')
+    setSearch(leerFiltro(`noc.filtros.cola.${kind}`).search ?? '')
     setNodoPop('')
     setEnergy('')
     setProvincia('')
@@ -288,7 +308,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
   }, [catalogFilters?.energias, allRows])
 
   const rows = useMemo(() => {
-    return allRows.filter((row) => {
+    const filtered = allRows.filter((row) => {
       if (!matchesCidOrTss(row, search)) return false
       if (!showQueueFilters) return true
       if (nodoPop && (row.nodo_pop ?? '').trim().toUpperCase() !== nodoPop.toUpperCase()) return false
@@ -300,6 +320,8 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
       if (estadoCola === 'pendiente' && row.gestion_lista) return false
       return true
     })
+    if (!search.trim()) return filtered
+    return [...filtered].sort((a, b) => cidTssRank(a, search) - cidTssRank(b, search))
   }, [allRows, search, showQueueFilters, nodoPop, energy, provincia, distrito, tecnologia, estadoCola])
 
   const hasQueueFilters = Boolean(
@@ -331,6 +353,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
   }, [allRows])
 
   const clearQueueFilters = () => {
+    borrarFiltro(filterKey)
     setSearch('')
     setNodoPop('')
     setEnergy('')
@@ -429,10 +452,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
           <div className="grid gap-2 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => {
-                setGravesTab('open')
-                setSearch('')
-              }}
+              onClick={() => setGravesTab('open')}
               className={`rounded-md border px-4 py-3 text-left transition duration-150 ${
                 gravesTab === 'open'
                   ? 'border-noc-copper bg-noc-interactive text-noc-text'
@@ -448,10 +468,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setGravesTab('closed')
-                setSearch('')
-              }}
+              onClick={() => setGravesTab('closed')}
               className={`rounded-md border px-4 py-3 text-left transition duration-150 ${
                 gravesTab === 'closed'
                   ? 'border-noc-copper bg-noc-interactive text-noc-text'
@@ -1230,7 +1247,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
         />
       ) : null}
 
-      <DialogoConfirmar
+      <DialogoCerrarConFecha
         open={closeRow !== null}
         title="Cerrar ticket"
         description={
@@ -1241,18 +1258,17 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
             : undefined
         }
         confirmLabel="Cerrar y marcar Activo"
-        cancelLabel="Cancelar"
-        tone="danger"
         loading={closing}
+        error={actionError}
         onClose={() => {
           if (!closing) setCloseRow(null)
         }}
-        onConfirm={() => {
+        onConfirm={(closedAt) => {
           if (!closeRow) return
           setClosing(true)
           setActionError(null)
           void endpoints
-            .closeIncidentTicket(closeRow.incident_id, undefined, true)
+            .closeIncidentTicket(closeRow.incident_id, undefined, true, closedAt)
             .then(() => {
               setCloseRow(null)
               refresh()
@@ -1264,7 +1280,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
         }}
       />
 
-      <DialogoConfirmar
+      <DialogoCerrarConFecha
         open={bulkCloseOpen}
         title="Cerrar selección"
         description={
@@ -1277,13 +1293,12 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
             : undefined
         }
         confirmLabel={`Cerrar ${selectedRows.length || ''}`.trim()}
-        cancelLabel="Cancelar"
-        tone="danger"
         loading={bulkClosing}
+        error={actionError}
         onClose={() => {
           if (!bulkClosing) setBulkCloseOpen(false)
         }}
-        onConfirm={() => {
+        onConfirm={(closedAt) => {
           const ids = selectedRows.map((row) => row.incident_id)
           if (ids.length === 0) return
           setBulkClosing(true)
@@ -1292,7 +1307,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
             let done = 0
             try {
               for (const id of ids) {
-                await endpoints.closeIncidentTicket(id, undefined, bulkListaActivo)
+                await endpoints.closeIncidentTicket(id, undefined, bulkListaActivo, closedAt)
                 done += 1
               }
               setBulkCloseOpen(false)
@@ -1310,7 +1325,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
             }
           })()
         }}
-      >
+        extra={
         <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
           <input
             type="checkbox"
@@ -1326,7 +1341,8 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
             </span>
           </span>
         </label>
-      </DialogoConfirmar>
+        }
+      />
 
       <DialogoConfirmar
         open={keepRow !== null}
@@ -1365,7 +1381,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
         }}
       />
 
-      <DialogoConfirmar
+      <DialogoCerrarConFecha
         open={closeQueueRow !== null}
         title={kind === 'graves' ? 'Cerrar incidencia' : 'Cerrar requerimiento'}
         description={
@@ -1378,13 +1394,12 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
             : undefined
         }
         confirmLabel={kind === 'graves' ? 'Cerrar incidencia' : 'Cerrar requerimiento'}
-        cancelLabel="Cancelar"
-        tone="danger"
         loading={closingQueue}
+        error={actionError}
         onClose={() => {
           if (!closingQueue) setCloseQueueRow(null)
         }}
-        onConfirm={() => {
+        onConfirm={(closedAt) => {
           if (!closeQueueRow) return
           setClosingQueue(true)
           setActionError(null)
@@ -1392,7 +1407,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
             kind === 'graves'
               ? endpoints.closeIncidentGrave
               : endpoints.closeIncidentRequirement
-          void closeFn(closeQueueRow.incident_id)
+          void closeFn(closeQueueRow.incident_id, undefined, closedAt)
             .then(() => {
               setCloseQueueRow(null)
               refresh()

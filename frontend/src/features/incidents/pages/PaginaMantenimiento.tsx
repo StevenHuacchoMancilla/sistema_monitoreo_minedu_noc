@@ -8,6 +8,7 @@ import { TarjetaFiltro } from '../../../components/ui/TarjetaFiltro'
 import { Boton } from '../../../components/ui/Boton'
 import { BotonIcono } from '../../../components/ui/BotonIcono'
 import { DialogoConfirmar } from '../../../components/ui/DialogoConfirmar'
+import { DialogoCerrarConFecha } from '../../../components/ui/DialogoCerrarConFecha'
 import { FormField, Input, Select } from '../../../components/ui/ControlesFormulario'
 import { EmptyState, ErrorState, LoadingState } from '../../../components/ui/Estados'
 import { DataTableContainer } from '../../../components/ui/MarcoTablaDatos'
@@ -51,6 +52,7 @@ export function PaginaMantenimiento() {
   const [manageId, setManageId] = useState<number | null>(null)
   const [comentariosPanel, setComentariosPanel] = useState<ComentariosPanelState | null>(null)
   const [deleteRow, setDeleteRow] = useState<MaintenanceTicket | null>(null)
+  const [closeTarget, setCloseTarget] = useState<MaintenanceTicket | null>(null)
   const [pngBusy, setPngBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -79,9 +81,11 @@ export function PaginaMantenimiento() {
   const meta = list.data?.meta
 
   const closeTicket = useMutation({
-    mutationFn: (incidentId: number) => endpoints.closeIncidentTicket(incidentId, 'Cierre de mantenimiento'),
+    mutationFn: (payload: { incidentId: number; closedAt?: string }) =>
+      endpoints.closeIncidentTicket(payload.incidentId, 'Cierre de mantenimiento', true, payload.closedAt),
     onSuccess: async () => {
       setError(null)
+      setCloseTarget(null)
       await client.invalidateQueries({ queryKey: ['maintenance'] })
       await client.invalidateQueries({ queryKey: ['dashboard'] })
     },
@@ -343,11 +347,8 @@ export function PaginaMantenimiento() {
                               <Boton
                                 type="button"
                                 size="sm"
-                                loading={closeTicket.isPending && closeTicket.variables === row.incident_id}
-                                onClick={() => {
-                                  if (!window.confirm(`¿Cerrar mantenimiento ${row.ticket_code}?`)) return
-                                  closeTicket.mutate(row.incident_id!)
-                                }}
+                                loading={closeTicket.isPending && closeTicket.variables?.incidentId === row.incident_id}
+                                onClick={() => setCloseTarget(row)}
                               >
                                 <Download className="h-3.5 w-3.5" />
                                 Cerrar
@@ -414,6 +415,28 @@ export function PaginaMantenimiento() {
           }}
         />
       ) : null}
+
+      <DialogoCerrarConFecha
+        open={closeTarget !== null}
+        title="Cerrar mantenimiento"
+        description={
+          closeTarget
+            ? `Se cerrará el mantenimiento ${closeTarget.ticket_code}${
+                closeTarget.cid ? ` · CID ${closeTarget.cid}` : ''
+              }${closeTarget.local_educativo ? ` · ${closeTarget.local_educativo}` : ''}.`
+            : undefined
+        }
+        confirmLabel="Cerrar"
+        loading={closeTicket.isPending}
+        error={closeTicket.error instanceof Error ? closeTicket.error.message : null}
+        onClose={() => {
+          if (!closeTicket.isPending) setCloseTarget(null)
+        }}
+        onConfirm={(closedAt) => {
+          if (!closeTarget?.incident_id) return
+          closeTicket.mutate({ incidentId: closeTarget.incident_id, closedAt })
+        }}
+      />
 
       <DialogoConfirmar
         open={deleteRow !== null}

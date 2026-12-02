@@ -261,18 +261,29 @@ export const endpoints = {
     apiGet<{ data: Array<Record<string, unknown>> }>('/incidents/queues/enlace-parcial'),
   markIncidentGrave: (id: number, observation?: string) =>
     apiPost(`/incidents/${id}/mark-grave`, { observation }),
-  closeIncidentGrave: (id: number, observation?: string) =>
-    apiPost(`/incidents/${id}/close-grave`, { observation }),
-  closeIncidentRequirement: (id: number, observation?: string) =>
-    apiPost(`/incidents/${id}/close-requirement`, { observation }),
+  closeIncidentGrave: (id: number, observation?: string, closedAt?: string) =>
+    apiPost(`/incidents/${id}/close-grave`, { observation, closed_at: closedAt }),
+  closeIncidentRequirement: (id: number, observation?: string, closedAt?: string) =>
+    apiPost(`/incidents/${id}/close-requirement`, { observation, closed_at: closedAt }),
   deleteIncidentRequirement: (id: number) =>
     apiDelete<{ ok: boolean; deleted_incident_id: number }>(`/incidents/${id}/requirement`),
   deleteIncidentMaintenance: (id: number) =>
     apiDelete<{ ok: boolean; deleted_incident_id: number }>(`/incidents/${id}/maintenance`),
   keepIncidentManaging: (id: number, observation?: string) =>
     apiPost(`/incidents/${id}/keep-managing`, { observation }),
-  closeIncidentTicket: (id: number, observation?: string, listaActivo = true) =>
-    apiPost(`/incidents/${id}/close-ticket`, { observation, lista_activo: listaActivo }),
+  closeIncidentTicket: (
+    id: number,
+    observation?: string,
+    listaActivo = true,
+    closedAt?: string,
+    comment?: string,
+  ) =>
+    apiPost(`/incidents/${id}/close-ticket`, {
+      observation,
+      lista_activo: listaActivo,
+      closed_at: closedAt,
+      comment,
+    }),
   assignmentPrtgSensors: (assignmentId: number) =>
     apiGet<{
       assignment_id: number

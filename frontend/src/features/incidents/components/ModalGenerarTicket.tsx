@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ImageDown, Ticket } from 'lucide-react'
 import { endpoints } from '../../../api/endpoints'
+import { publicarAviso } from '../../../lib/avisoMomentaneo'
 import { Boton } from '../../../components/ui/Boton'
 import { FormField, Input, Select } from '../../../components/ui/ControlesFormulario'
 import { inputClassName } from '../../../lib/tokensUi'
@@ -67,6 +68,12 @@ export function ModalGenerarTicket({
       await client.invalidateQueries({ queryKey: ['maintenance'] })
       await client.invalidateQueries({ queryKey: ['incidents'] })
       await client.invalidateQueries({ queryKey: ['dashboard'] })
+      const destino = res.destino
+      const who = cid ? `CID ${cid}` : 'El ticket'
+      publicarAviso(
+        destino ? `${who} pasó a ${destino.label}.` : `${who} quedó registrado.`,
+        destino?.path,
+      )
       onDone(incidentId)
       onClose()
     },
@@ -97,7 +104,7 @@ export function ModalGenerarTicket({
         <div className="mt-4 grid gap-3">
           <FormField label="Tipo de ticket">
             <Select value={kind} onChange={(e) => setKind(e.target.value as TicketKind)}>
-              <option value="CORRECTIVO">Correctivo (→ Incidencias)</option>
+              <option value="CORRECTIVO">Correctivo (→ Mantenimientos)</option>
               <option value="PREVENTIVO">Preventivo (→ Mantenimientos)</option>
               <option value="ASIGNACION_LIBRE">Asignación libre</option>
             </Select>

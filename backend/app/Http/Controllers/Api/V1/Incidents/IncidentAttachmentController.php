@@ -12,13 +12,13 @@ use Illuminate\Validation\ValidationException;
 
 class IncidentAttachmentController extends Controller
 {
-    private const MAX_BYTES = 5 * 1024 * 1024;
+    private const MAX_BYTES = 200 * 1024 * 1024;
 
-    private const ALLOWED_MIMES = [
-        'image/jpeg',
-        'image/png',
-        'image/webp',
-        'image/gif',
+    /** @var list<string> */
+    private const ALLOWED_EXT = [
+        'jpg', 'jpeg', 'png', 'webp', 'gif',
+        'mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac',
+        'mp4', 'mov', 'webm', 'avi', 'mkv', 'm4v',
     ];
 
     public function index(Incident $incident): JsonResponse
@@ -42,7 +42,7 @@ class IncidentAttachmentController extends Controller
         }
 
         $request->validate([
-            'file' => ['required', 'file', 'max:5120'],
+            'file' => ['required', 'file', 'max:204800'],
         ]);
 
         $file = $request->file('file');
@@ -50,20 +50,43 @@ class IncidentAttachmentController extends Controller
             throw ValidationException::withMessages(['file' => 'Archivo requerido.']);
         }
 
-        $mime = (string) ($file->getMimeType() ?: '');
-        if (! in_array($mime, self::ALLOWED_MIMES, true)) {
+        $mime = strtolower((string) ($file->getMimeType() ?: ''));
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        $kindOk = str_starts_with($mime, 'image/')
+            || str_starts_with($mime, 'audio/')
+            || str_starts_with($mime, 'video/');
+        if (! $kindOk && ! in_array($ext, self::ALLOWED_EXT, true)) {
             throw ValidationException::withMessages([
-                'file' => 'Solo se permiten imágenes JPG, PNG, WEBP o GIF.',
+                'file' => 'Solo se permiten imágenes, audios o videos (JPG, PNG, MP3, WAV, M4A, MP4, MOV, WEBM).',
             ]);
+        }
+        if (! $kindOk) {
+            $mime = match ($ext) {
+                'mp3' => 'audio/mpeg',
+                'wav' => 'audio/wav',
+                'ogg' => 'audio/ogg',
+                'm4a', 'aac' => 'audio/mp4',
+                'flac' => 'audio/flac',
+                'mp4', 'm4v' => 'video/mp4',
+                'mov' => 'video/quicktime',
+                'webm' => 'video/webm',
+                'avi' => 'video/x-msvideo',
+                'mkv' => 'video/x-matroska',
+                'jpg', 'jpeg' => 'image/jpeg',
+                'png' => 'image/png',
+                'gif' => 'image/gif',
+                'webp' => 'image/webp',
+                default => $mime !== '' ? $mime : 'application/octet-stream',
+            };
         }
 
         if ($file->getSize() > self::MAX_BYTES) {
             throw ValidationException::withMessages([
-                'file' => 'La imagen no puede superar 5 MB.',
+                'file' => 'Cada archivo puede medir hasta 200 MB.',
             ]);
         }
 
-        $path = $file->store('ticket-evidence/'.$incident->id, 'public');
+        $path = $file->store('ticket-evidence/'.$incident->id, 'evidence');
         if (! is_string($path) || $path === '') {
             return response()->json(['message' => 'No se pudo guardar la imagen.'], 500);
         }
@@ -87,8 +110,8 @@ class IncidentAttachmentController extends Controller
             return response()->json(['message' => 'Adjunto no pertenece al ticket.'], 404);
         }
 
-        if ($attachment->path && Storage::disk('public')->exists($attachment->path)) {
-            Storage::disk('public')->delete($attachment->path);
+        if ($attachment->path && Storage::disk('evidence')->exists($attachment->path)) {
+            Storage::disk('evidence')->delete($attachment->path);
         }
         $attachment->delete();
 
@@ -114,10 +137,10 @@ class IncidentAttachmentController extends Controller
         }
 
         return match ($err) {
-            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'La imagen supera el límite del servidor (máx. 5 MB). Comprime la foto e intenta de nuevo.',
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'El archivo supera el límite del servidor (máx. 200 MB).',
             UPLOAD_ERR_PARTIAL => 'La subida se interrumpió. Intenta de nuevo.',
             UPLOAD_ERR_NO_FILE => null,
-            UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE, UPLOAD_ERR_EXTENSION => 'No se pudo guardar la imagen en el servidor.',
+            UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE, UPLOAD_ERR_EXTENSION => 'No se pudo guardar el archivo en el servidor.',
             default => null,
         };
     }

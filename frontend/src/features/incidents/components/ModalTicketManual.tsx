@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Ticket, Wrench } from 'lucide-react'
 import { endpoints } from '../../../api/endpoints'
+import { publicarAviso } from '../../../lib/avisoMomentaneo'
 import { Boton } from '../../../components/ui/Boton'
 import { FormField, Input, Select } from '../../../components/ui/ControlesFormulario'
 import { inputClassName } from '../../../lib/tokensUi'
@@ -41,7 +42,7 @@ function kindHelp(kind: TicketKind): string {
   if (kind === 'ASIGNACION_LIBRE') {
     return 'Asignación libre: ticket sin denominación correctivo/preventivo. Seguimiento normal en Detalle; Detalle de evento solo si va técnico.'
   }
-  return 'Correctivo: Queja / Caída de enlace → Incidencias; Requerimiento → Requerimientos; causa GS01 → Mantenimientos. Sin razón MINEDU ni GS01, el correctivo queda en Incidencias. Si el colegio ya tiene una caída abierta, se reutiliza ese ticket.'
+  return 'Correctivo → Mantenimientos. Requerimiento va a Requerimientos. Queja o Caída de enlace va a Incidencias. Si el colegio ya tiene un caso abierto, se reutiliza ese ticket.'
 }
 
 export function ModalTicketManual({
@@ -115,6 +116,14 @@ export function ModalTicketManual({
             ...visitPayload,
           }),
     onSuccess: (detailResponse) => {
+      const destino = detailResponse.destino
+      const cid = found?.cid ? `CID ${found.cid}` : 'El ticket'
+      publicarAviso(
+        destino
+          ? `${cid} pasó a ${destino.label}.`
+          : `${cid} quedó registrado.`,
+        destino?.path,
+      )
       onCreated(detailResponse.incident.id)
       onClose()
     },

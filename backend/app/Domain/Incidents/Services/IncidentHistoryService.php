@@ -97,26 +97,46 @@ class IncidentHistoryService
                 'incident_stats.ultima_recuperacion',
                 'incident_stats.downtime_seconds',
                 'ping.ping_status',
-            ])
-            ->orderByDesc('incident_stats.caidas')
-            ->orderBy('schools.local_educativo');
+            ]);
 
         if ($search !== '') {
             $p = \App\Support\CidTssSearch::parse($search);
-            $schoolQuery->where(function (Builder $q) use ($p) {
-                $q->where(function (Builder $cid) use ($p) {
+            $short = \App\Support\CidTssSearch::prefersExact($p);
+            $schoolQuery->where(function (Builder $q) use ($p, $short) {
+                $q->where(function (Builder $cid) use ($p, $short) {
+                    if ($short) {
+                        $cid->where('na.cid', $p['digits'])
+                            ->orWhere('na.cid', 'like', $p['digits'].'%');
+
+                        return;
+                    }
                     $cid->whereRaw('lower(coalesce(na.cid, \'\')) like ?', [$p['like']]);
                     if ($p['digits'] !== '') {
                         $cid->orWhere('na.cid', $p['digits']);
                     }
-                })->orWhere(function (Builder $tss) use ($p) {
+                })->orWhere(function (Builder $tss) use ($p, $short) {
+                    if ($short) {
+                        $tss->where('schools.current_sequence', $p['tss'])
+                            ->orWhereRaw('CAST(schools.current_sequence AS TEXT) like ?', [$p['digits'].'%']);
+
+                        return;
+                    }
                     $tss->whereRaw('CAST(schools.current_sequence AS TEXT) like ?', [$p['like']]);
                     if ($p['tss'] !== null) {
                         $tss->orWhere('schools.current_sequence', $p['tss']);
                     }
                 });
             });
+            $rank = $p['digits'] !== '' ? $p['digits'] : $p['needle'];
+            $schoolQuery->orderByRaw(
+                'case when na.cid = ? then 0 when schools.current_sequence = ? then 1 when CAST(schools.current_sequence AS TEXT) like ? then 2 when coalesce(na.cid, \'\') like ? then 3 else 4 end',
+                [$rank, $p['tss'] ?? -1, $rank.'%', $rank.'%']
+            );
         }
+
+        $schoolQuery
+            ->orderByDesc('incident_stats.caidas')
+            ->orderBy('schools.local_educativo');
         if ($provincia !== '') {
             $schoolQuery->whereRaw('upper(coalesce(na.prtg_province, \'\')) = ?', [mb_strtoupper($provincia)]);
         }

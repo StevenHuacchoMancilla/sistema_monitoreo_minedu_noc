@@ -17,9 +17,18 @@ class OperationalNotificationController extends Controller
             'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
 
-        return response()->json(
-            $this->alerts->recoveryAlerts((int) ($data['limit'] ?? 25))
-        );
+        $recovery = $this->alerts->recoveryAlerts((int) ($data['limit'] ?? 25));
+        $sla = $this->alerts->slaAlerts();
+
+        return response()->json([
+            'data' => array_merge($sla['data'], $recovery['data']),
+            'meta' => [
+                'total' => count($sla['data']) + count($recovery['data']),
+                'with_dispatch' => (int) ($recovery['meta']['with_dispatch'] ?? 0),
+                'pending_review' => (int) ($recovery['meta']['pending_review'] ?? 0),
+                'sla' => count($sla['data']),
+            ],
+        ]);
     }
 
     public function restorations(Request $request): JsonResponse

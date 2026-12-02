@@ -311,7 +311,16 @@ class GeneralReportService
             ->orderByDesc('id');
 
         if ($from && $to) {
-            $query->whereBetween('started_at', [$from, $to]);
+            $estado = strtoupper(trim((string) ($filters['estado'] ?? '')));
+            if ($estado === 'RECUPERADO' || $estado === 'CERRADOS') {
+                // Cerrados de "Hoy" = el ticket se cerró ese día, aunque la caída haya empezado antes.
+                $query->whereHas('serviceTicket', function (Builder $ticket) use ($from, $to) {
+                    $ticket->where('status', ServiceTicket::STATUS_CLOSED)
+                        ->whereBetween('closed_at', [$from, $to]);
+                });
+            } else {
+                $query->whereBetween('started_at', [$from, $to]);
+            }
         }
 
         if (! empty($filters['provincia']) || ! empty($filters['distrito'])) {

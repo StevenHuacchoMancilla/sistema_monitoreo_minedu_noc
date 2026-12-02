@@ -8,6 +8,11 @@ import { FollowupBadge, PrtgStatusBadge } from '../../../components/monitoring/I
 import { Insignia } from '../../../components/ui/InsigniaSuave'
 import { Boton } from '../../../components/ui/Boton'
 import { DialogoConfirmar } from '../../../components/ui/DialogoConfirmar'
+import {
+  cierreAnteriorLocal,
+  conflictoFechaCierre,
+  limaDateTimeLocal,
+} from '../../../components/ui/DialogoCerrarConFecha'
 import { BotonIcono } from '../../../components/ui/BotonIcono'
 import { FormField, Select } from '../../../components/ui/ControlesFormulario'
 import { ErrorState, LoadingState } from '../../../components/ui/Estados'
@@ -174,6 +179,9 @@ export function ModalGestionIncidente({
   const [listaEstado, setListaEstado] = useState<'' | ListaLleeEstado>('')
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
+  const [backdateClose, setBackdateClose] = useState(false)
+  const [closeAtValue, setCloseAtValue] = useState('')
+  const [closeDateError, setCloseDateError] = useState<string | null>(null)
   const initialClassRef = useRef<{
     minedu: '' | MineduReason
     causeGroup: string
@@ -439,15 +447,29 @@ export function ModalGestionIncidente({
     },
   })
 
+  const closingComment = detailText.trim() || (!hasPriorManagements ? observation.trim() : '')
+
   const closeTicket = useMutation({
-    mutationFn: () => endpoints.closeIncidentTicket(incidentId, observation || undefined),
+    mutationFn: (payload: { closedAt?: string; comment?: string }) =>
+      endpoints.closeIncidentTicket(
+        incidentId,
+        observation || undefined,
+        true,
+        payload.closedAt,
+        payload.comment,
+      ),
     onSuccess: async () => {
       setSavedMsg('Ticket cerrado')
+      setConfirmClose(false)
       await invalidateOps()
       window.setTimeout(() => {
         setSavedMsg(null)
         onClose()
       }, 1200)
+    },
+    onError: (err: unknown) => {
+      setConfirmClose(false)
+      setCloseDateError(err instanceof Error ? err.message : 'No se pudo cerrar el ticket.')
     },
   })
 
@@ -872,7 +894,48 @@ export function ModalGestionIncidente({
           ) : null}
         </div>
 
-        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <footer className="shrink-0 border-t border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-slate-900">
+          {!readOnly && !isBulk ? (
+            <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950">
+              <label className="flex cursor-pointer items-start gap-2 text-[13px] text-slate-800 dark:text-slate-100">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-sky-600"
+                  checked={backdateClose}
+                  disabled={closeTicket.isPending}
+                  onChange={(event) => {
+                    setBackdateClose(event.target.checked)
+                    setCloseDateError(null)
+                    if (!event.target.checked) setCloseAtValue('')
+                  }}
+                />
+                <span>¿Desea cerrar con una fecha anterior?</span>
+              </label>
+              {backdateClose ? (
+                <label className="mt-2 block text-[12px] text-slate-500 dark:text-slate-400">
+                  Fecha y hora de cierre
+                  <input
+                    type="datetime-local"
+                    className="mt-1 w-full max-w-xs rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[13px] text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                    value={closeAtValue}
+                    max={limaDateTimeLocal()}
+                    disabled={closeTicket.isPending}
+                    onChange={(event) => {
+                      setCloseAtValue(event.target.value)
+                      setCloseDateError(null)
+                    }}
+                  />
+                  <span className="mt-1 block">
+                    Esa hora queda en el cierre. Si escribes un comentario, se guarda con esa fecha. Si el cuadro está vacío, se actualiza la fecha del último comentario. No puede ser anterior a los demás comentarios ni posterior a ahora.
+                  </span>
+                </label>
+              ) : null}
+              {closeDateError ? (
+                <p className="mt-2 text-[12px] font-medium text-red-700 dark:text-red-400">{closeDateError}</p>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="mr-auto min-w-0 text-[12px] font-medium" aria-live="polite">
             {savedMsg ? <span className="text-emerald-700 dark:text-emerald-400">{savedMsg}</span> : null}
             {save.isError ? (
@@ -909,7 +972,24 @@ export function ModalGestionIncidente({
                 variant="secondary"
                 disabled={!data || closeTicket.isPending}
                 loading={closeTicket.isPending}
-                onClick={() => setConfirmClose(true)}
+                onClick={() => {
+                  setCloseDateError(null)
+                  let closedAt: string | undefined
+                  try {
+                    closedAt = cierreAnteriorLocal(backdateClose, closeAtValue)
+                  } catch (err: unknown) {
+                    setCloseDateError(err instanceof Error ? err.message : 'Revisa la fecha de cierre.')
+                    return
+                  }
+                  if (closedAt) {
+                    const conflict = conflictoFechaCierre(data?.managements ?? [], closedAt, closingComment)
+                    if (conflict) {
+                      setCloseDateError(conflict)
+                      return
+                    }
+                  }
+                  setConfirmClose(true)
+                }}
               >
                 Cerrar ticket
               </Boton>
@@ -936,6 +1016,7 @@ export function ModalGestionIncidente({
               </Boton>
             </>
           ) : null}
+          </div>
         </footer>
       </div>
     </div>
@@ -948,11 +1029,21 @@ export function ModalGestionIncidente({
         open={confirmClose}
         title="Cerrar ticket"
         description={
-          data
-            ? `Se cerrará el caso${data.colegio?.cid ? ` CID ${data.colegio.cid}` : ''}${
-                data.colegio?.current_sequence != null ? ` · TSS ${data.colegio.current_sequence}` : ''
-              }${data.colegio?.local_educativo ? ` · ${data.colegio.local_educativo}` : ''}. Esta acción cierra el seguimiento operativo.`
-            : 'Se cerrará el seguimiento operativo de este caso.'
+          `${
+            data
+              ? `Se cerrará el caso${data.colegio?.cid ? ` CID ${data.colegio.cid}` : ''}${
+                  data.colegio?.current_sequence != null ? ` · TSS ${data.colegio.current_sequence}` : ''
+                }${data.colegio?.local_educativo ? ` · ${data.colegio.local_educativo}` : ''}.`
+              : 'Se cerrará el seguimiento operativo de este caso.'
+          } ${
+            backdateClose && closeAtValue
+              ? `La fecha de cierre será ${closeAtValue.replace('T', ' ')}. ${
+                  closingComment
+                    ? 'El comentario escrito se registra con esa fecha.'
+                    : 'El último comentario pasa a esa fecha.'
+                }`
+              : 'Se cierra con la hora actual.'
+          }`
         }
         confirmLabel="Cerrar ticket"
         cancelLabel="Cancelar"
@@ -962,9 +1053,15 @@ export function ModalGestionIncidente({
           if (!closeTicket.isPending) setConfirmClose(false)
         }}
         onConfirm={() => {
-          closeTicket.mutate(undefined, {
-            onSettled: () => setConfirmClose(false),
-          })
+          let closedAt: string | undefined
+          try {
+            closedAt = cierreAnteriorLocal(backdateClose, closeAtValue)
+          } catch (err: unknown) {
+            setConfirmClose(false)
+            setCloseDateError(err instanceof Error ? err.message : 'Revisa la fecha de cierre.')
+            return
+          }
+          closeTicket.mutate({ closedAt, comment: closingComment || undefined })
         }}
       />
     </>
@@ -1012,12 +1109,10 @@ function liveClock(sla: NonNullable<IncidentDetail['sla']>, now: number) {
   const total = Number.isFinite(started) ? Math.max(0, Math.floor((end - started) / 1000)) : sla.incident_elapsed_seconds
   const pauses = sla.pauses ?? []
   let pauseBusiness = 0
-  let pauseWall = 0
   for (const pause of pauses) {
     const from = Date.parse(pause.started_at)
     const to = pause.ended_at ? Date.parse(pause.ended_at) : now
     if (!Number.isFinite(from) || !Number.isFinite(to)) continue
-    pauseWall += Math.max(0, Math.floor((to - from) / 1000))
     pauseBusiness += businessSeconds(from, to)
   }
   const effective = Number.isFinite(started)
@@ -1028,7 +1123,7 @@ function liveClock(sla: NonNullable<IncidentDetail['sla']>, now: number) {
   return {
     total,
     effective,
-    pause: pauseWall,
+    pause: pauseBusiness,
     remaining: sla.monthly_cap_seconds - used,
   }
 }
@@ -1074,15 +1169,14 @@ function ClockStopBar({
               <Timer className="h-3.5 w-3.5" aria-hidden />
               Parada de reloj
             </span>
+            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+              Reloj corriendo
+            </span>
             {paused ? (
               <span className="rounded-full bg-amber-200/90 px-2 py-0.5 text-[10px] font-bold text-amber-950 dark:bg-amber-500/25 dark:text-amber-200">
-                En pausa
+                Parada activa
               </span>
-            ) : (
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                Corriendo
-              </span>
-            )}
+            ) : null}
             {sla.applies ? (
               <span
                 className={`ml-auto text-[12px] font-semibold tabular-nums ${
@@ -1098,16 +1192,16 @@ function ClockStopBar({
             <ClockMetric label="Total 24 h" value={formatClock(live.total)} />
             <ClockMetric label="Efectiva 8:00–16:00" value={formatClock(live.effective)} />
             <ClockMetric
-              label="Tiempo en parada"
+              label="Parada de este ticket"
               value={formatClock(live.pause)}
               accent={paused || live.pause > 0 ? 'text-amber-800 dark:text-amber-300' : undefined}
             />
           </div>
-          {!sla.applies ? (
-            <p className="mt-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-              El SLA del mes se descuenta cuando la caída tiene razón MINEDU.
-            </p>
-          ) : null}
+          <p className="mt-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+            {sla.applies
+              ? 'El reloj no se detiene. La parada se resta solo de las horas 08:00–16:00 de esta caída. El mes suma ese resultado, no la parada del colegio.'
+              : 'Este caso no consume el SLA mensual del colegio.'}
+          </p>
         </div>
         {!disabled ? (
           <div className="flex shrink-0 items-center sm:pl-2">
@@ -1120,7 +1214,7 @@ function ClockStopBar({
               onClick={() => onClock(paused ? 'end' : 'start')}
             >
               <Timer className="h-4 w-4" aria-hidden />
-              {paused ? 'Reanudar reloj' : 'Iniciar parada'}
+              {paused ? 'Cerrar parada' : 'Iniciar parada'}
             </Boton>
           </div>
         ) : null}

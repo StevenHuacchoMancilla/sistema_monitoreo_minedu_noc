@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useValorDebounce } from '../../../lib/useValorDebounce'
 import { Link } from 'react-router-dom'
@@ -34,18 +34,26 @@ import { Boton } from '../../../components/ui/Boton'
 import { useManualSync } from '../../dashboard/hooks/useDashboard'
 import { CamposFiltroUbicacionPrtg } from '../../locations/components/CamposFiltroUbicacionPrtg'
 import { fetchSchoolHistoryIndex } from '../api/apiHistorial'
+import { borrarFiltro, guardarFiltro, leerFiltro } from '../../../lib/filtrosSesion'
+
+const HISTORY_FILTER_KEY = 'noc.filtros.historial-colegios'
 
 export function PaginaHistorialColegios() {
-  const [q, setQ] = useState('')
-  const [provincia, setProvincia] = useState('')
-  const [distrito, setDistrito] = useState('')
-  const [tecnologia, setTecnologia] = useState('')
-  const [currentStatus, setCurrentStatus] = useState('')
+  const stored = leerFiltro(HISTORY_FILTER_KEY)
+  const [q, setQ] = useState(stored.q ?? '')
+  const [provincia, setProvincia] = useState(stored.provincia ?? '')
+  const [distrito, setDistrito] = useState(stored.distrito ?? '')
+  const [tecnologia, setTecnologia] = useState(stored.tecnologia ?? '')
+  const [currentStatus, setCurrentStatus] = useState(stored.currentStatus ?? '')
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(25)
   const { prtg } = useManualSync()
 
   const qDebounced = useValorDebounce(q.trim())
+
+  useEffect(() => {
+    guardarFiltro(HISTORY_FILTER_KEY, { q, provincia, distrito, tecnologia, currentStatus })
+  }, [q, provincia, distrito, tecnologia, currentStatus])
 
   const history = useQuery({
     queryKey: ['history', 'schools', qDebounced, provincia, distrito, tecnologia, currentStatus, page, perPage],
@@ -69,6 +77,7 @@ export function PaginaHistorialColegios() {
   const tecnologias = filters?.tecnologias ?? []
 
   const clearFilters = () => {
+    borrarFiltro(HISTORY_FILTER_KEY)
     setQ('')
     setProvincia('')
     setDistrito('')

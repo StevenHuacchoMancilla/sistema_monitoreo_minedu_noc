@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Bell, CheckCircle2, Wrench } from 'lucide-react'
+import { Bell, CheckCircle2, Gauge, Wrench } from 'lucide-react'
 import { DisenoApp } from '../../../layouts/DisenoApp'
 import { EncabezadoPagina } from '../../../components/ui/EncabezadoPagina'
 import { Boton } from '../../../components/ui/Boton'
@@ -95,7 +95,7 @@ export function PaginaNotificaciones() {
     <DisenoApp bare>
       <EncabezadoPagina
         title="Notificaciones"
-        description="Solo colegios que se recuperaron estando en gestión y quedaron en Pendiente de cierre. Los restablecimientos (quién levantó) están en Restablecimientos."
+        description="Pendientes de cierre y avisos de SLA del mes. Urbano avisa a las 2 h, 4 h y 6 h. Rural, cada 6 h. Cada aviso muestra lo que lleva ese ticket y el total del colegio en el mes."
         icon={<Bell className="h-5 w-5" aria-hidden />}
         actions={
           <Insignia tone={rows.length > 0 ? 'warning' : 'neutral'}>
@@ -118,14 +118,16 @@ export function PaginaNotificaciones() {
           </div>
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Sin notificaciones pendientes</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-            No hay recuperaciones desde En gestión pendientes de cierre.
+            No hay pendientes de cierre ni colegios que hayan cruzado un aviso de SLA este mes.
           </p>
         </section>
       ) : null}
 
       {rows.length > 0 ? (
         <ul className="grid gap-3">
-          {rows.map((alert) => (
+          {rows.map((alert) => {
+            const isSla = alert.type === 'SLA_MONTH'
+            return (
             <li
               key={alert.id}
               className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
@@ -133,12 +135,31 @@ export function PaginaNotificaciones() {
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Insignia tone={alert.severity === 'danger' ? 'danger' : 'warning'}>Pendiente de cierre</Insignia>
+                    <Insignia tone={alert.severity === 'danger' ? 'danger' : 'warning'}>
+                      {isSla ? alert.title : 'Pendiente de cierre'}
+                    </Insignia>
+                    {isSla && alert.used_label ? (
+                      <span className="text-[12px] font-semibold tabular-nums text-slate-600 dark:text-slate-300">
+                        Mes {alert.used_label} de {alert.cap_label}
+                        {alert.over_label ? ` · pasó por ${alert.over_label}` : ` · restan ${alert.remaining_label}`}
+                      </span>
+                    ) : null}
                   </div>
                   <p className="mt-2 text-base font-semibold text-slate-900 dark:text-slate-100">
                     {alert.local_educativo ?? alert.title}
                   </p>
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{alert.body}</p>
+                  {isSla && alert.tickets && alert.tickets.length > 0 ? (
+                    <ul className="mt-2 space-y-1">
+                      {alert.tickets.map((ticket) => (
+                        <li key={ticket.incident_id} className="text-[12px] text-slate-600 dark:text-slate-300">
+                          <span className="font-mono font-semibold">{ticket.ticket ?? `Inc #${ticket.incident_id}`}</span>
+                          {' '}lleva {ticket.sla_label}
+                          {ticket.active ? ' · sigue abierta' : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                   <p className="mt-2 text-xs text-slate-500">
                     {alert.cid ? `CID ${alert.cid}` : 'Sin CID'}
                     {alert.codigo_local ? ` · ${alert.codigo_local}` : ''}
@@ -147,13 +168,22 @@ export function PaginaNotificaciones() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2 lg:justify-end">
-                  {canManage ? (
+                  {isSla ? (
+                    <Link
+                      to={alert.href}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
+                    >
+                      <Gauge className="h-3.5 w-3.5" aria-hidden />
+                      Ver historial
+                    </Link>
+                  ) : null}
+                  {!isSla && canManage ? (
                     <Boton type="button" size="sm" variant="primary" onClick={() => setManageId(alert.incident_id)}>
                       <Wrench className="h-3.5 w-3.5" aria-hidden />
                       Seguir caso
                     </Boton>
                   ) : null}
-                  {canManage ? (
+                  {!isSla && canManage ? (
                     <Boton
                       type="button"
                       size="sm"
@@ -177,7 +207,8 @@ export function PaginaNotificaciones() {
                 </div>
               </div>
             </li>
-          ))}
+            )
+          })}
         </ul>
       ) : null}
 

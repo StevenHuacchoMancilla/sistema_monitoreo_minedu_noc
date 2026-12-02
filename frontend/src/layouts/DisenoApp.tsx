@@ -5,6 +5,7 @@ import { Boton } from '../components/ui/Boton'
 import { BotonIcono } from '../components/ui/BotonIcono'
 import { CampanaNotificaciones } from '../features/notifications/components/CampanaNotificaciones'
 import { MuelleToastsOpsEnVivo } from '../features/restorations/components/MuelleToastsOpsEnVivo'
+import { AvisoMomentaneo } from '../components/ui/AvisoMomentaneo'
 import { MenuUsuario } from '../features/auth/components/MenuUsuario'
 
 const STORAGE_KEY = 'noc.sidebar.collapsed'
@@ -180,6 +181,7 @@ export function DisenoApp({
           </div>
         </div>
         <MuelleToastsOpsEnVivo />
+        <AvisoMomentaneo />
       </div>
     </SidebarContext.Provider>
   )

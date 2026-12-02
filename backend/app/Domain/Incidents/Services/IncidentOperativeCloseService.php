@@ -23,11 +23,12 @@ class IncidentOperativeCloseService
     /**
      * @return array{incident: Incident, tracking_closed: bool}
      */
-    public function close(Incident $incident, ?string $observation, int $userId): array
+    public function close(Incident $incident, ?string $observation, int $userId, ?\Carbon\CarbonInterface $at = null): array
     {
-        return DB::transaction(function () use ($incident, $observation, $userId) {
+        return DB::transaction(function () use ($incident, $observation, $userId, $at) {
             /** @var Incident $locked */
             $locked = Incident::query()->whereKey($incident->id)->lockForUpdate()->firstOrFail();
+            $moment = $at ?? now();
 
             $trackingClosed = false;
             $tracking = TrackingRecord::query()
@@ -43,6 +44,7 @@ class IncidentOperativeCloseService
                         [
                             'lock_version' => (int) $tracking->lock_version,
                             'closing_note' => $observation,
+                            'closed_at' => $moment,
                         ],
                         $userId,
                     );
@@ -58,18 +60,18 @@ class IncidentOperativeCloseService
                 'followup_status' => FollowupStatus::Cerrado,
             ];
             if ($locked->recovered_at === null) {
-                $payload['recovered_at'] = now();
+                $payload['recovered_at'] = $moment;
                 $payload['current_status'] = MonitoringStatus::Operativo->value;
             }
             // Si era incidencia/requerimiento sticky, el cierre operativo también lo saca de esa cola.
             if ($locked->isOpenGrave()) {
-                $payload['grave_closed_at'] = now();
+                $payload['grave_closed_at'] = $moment;
             }
             if ($locked->isOpenRequirement()) {
-                $payload['requirement_closed_at'] = now();
+                $payload['requirement_closed_at'] = $moment;
             }
             $locked->fill($payload);
-            $locked->last_contact_at = now();
+            $locked->last_contact_at = $moment;
             $locked->save();
 
             IncidentUpdate::query()->create([
@@ -79,7 +81,7 @@ class IncidentOperativeCloseService
                 'status_after' => FollowupStatus::Cerrado->value,
                 'observation' => $observation ?: 'Ticket cerrado por el operador.',
                 'user_id' => $userId > 0 ? $userId : null,
-                'created_at' => now(),
+                'created_at' => $moment,
             ]);
 
             return [

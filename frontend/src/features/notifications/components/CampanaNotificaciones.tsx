@@ -78,6 +78,10 @@ export function CampanaNotificaciones() {
 
   const followCase = (alert: OperationalAlert) => {
     setOpen(false)
+    if (alert.type === 'SLA_MONTH') {
+      navigate(alert.href)
+      return
+    }
     if (canManage) {
       setManageId(alert.incident_id)
       return
@@ -117,7 +121,7 @@ export function CampanaNotificaciones() {
         <div className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 dark:border-slate-800">
             <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-300">
-              Recuperados en gestión
+              Avisos operativos
             </p>
             <button
               type="button"
@@ -134,7 +138,7 @@ export function CampanaNotificaciones() {
 
           {!alerts.isLoading && count === 0 ? (
             <p className="px-3 py-4 text-sm text-slate-500 dark:text-slate-400">
-              Sin recuperaciones desde En gestión pendientes de cierre.
+              Sin pendientes de cierre ni avisos de SLA.
             </p>
           ) : null}
 
@@ -157,7 +161,7 @@ export function CampanaNotificaciones() {
                           className="rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700"
                           onClick={() => followCase(alert)}
                         >
-                          Seguir caso
+                          {alert.type === 'SLA_MONTH' ? 'Ver historial' : 'Seguir caso'}
                         </button>
                         <button
                           type="button"

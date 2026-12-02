@@ -294,6 +294,11 @@ export type IncidentDetail = {
     is_requirement_case?: boolean
     open_requirement_count?: number
     has_open_requirement?: boolean
+    is_maintenance?: boolean
+  }
+  destino?: {
+    label: string
+    path: string
   }
   active_tracking?: {
     id: number

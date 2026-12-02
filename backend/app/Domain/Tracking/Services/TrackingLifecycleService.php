@@ -25,7 +25,7 @@ class TrackingLifecycleService
     ) {}
 
     /**
-     * @param  array{lock_version: int, closing_note?: string|null}  $payload
+     * @param  array{lock_version: int, closing_note?: string|null, closed_at?: \Carbon\CarbonInterface|null}  $payload
      * @return array<string, mixed>
      */
     public function close(TrackingRecord $tracking, array $payload, int $userId): array
@@ -54,6 +54,9 @@ class TrackingLifecycleService
             $note = isset($payload['closing_note']) ? trim((string) $payload['closing_note']) : '';
             $note = $note !== '' ? $note : null;
             $now = now();
+            if (($payload['closed_at'] ?? null) instanceof \Carbon\CarbonInterface) {
+                $now = \Illuminate\Support\Carbon::instance($payload['closed_at']);
+            }
             $closerName = User::query()->whereKey($userId)->value('name') ?: 'Operador';
 
             $before = [

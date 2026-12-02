@@ -11,8 +11,9 @@ use Illuminate\Support\Carbon;
 
 /**
  * SLA mensual por colegio y parada de reloj.
- * Rural: 36 h. Urbano: 6 h. Solo descuenta el mes cuando la razón MINEDU es Incidencia.
- * Total = reloj de 24 h. Efectivo = solo 08:00–16:00 (America/Lima), menos la parada que cae en ese horario.
+ * Rural: 36 h. Urbano: 6 h. Cada caída real suma al mes.
+ * El reloj de la caída no se detiene. Lo que consume el cupo es solo 08:00–16:00
+ * (America/Lima), menos la parada de ESE ticket que cae en ese horario.
  */
 class SlaClockService
 {
@@ -32,10 +33,7 @@ class SlaClockService
         $incident->loadMissing('school');
         $zone = $this->zoneForSchool($incident->school);
         $cap = $zone['cap_seconds'];
-        $reason = $incident->minedu_reason instanceof MineduReason
-            ? $incident->minedu_reason
-            : MineduReason::tryFrom((string) $incident->minedu_reason);
-        $applies = $reason !== null;
+        $applies = $this->countsTowardMonthlySla($incident);
 
         $now = OperationalTime::now();
         $total = $this->elapsedSeconds($incident, $now);
@@ -221,7 +219,7 @@ class SlaClockService
 
     /**
      * Desglose SLA del colegio en un mes (YYYY-MM).
-     * Solo caídas con razón MINEDU. Horas = 08:00–16:00 menos parada, recortadas al mes.
+     * Cada caída real. Horas de ese ticket = 08:00–16:00 menos su parada, recortadas al mes.
      *
      * @return array{
      *   month: string,
@@ -255,8 +253,7 @@ class SlaClockService
         $incidents = Incident::query()
             ->with(['serviceTicket:id,incident_id,ticket_code,status'])
             ->where('school_id', $schoolId)
-            ->whereNotNull('minedu_reason')
-            ->where('minedu_reason', '!=', '')
+            ->falls()
             ->whereNotNull('started_at')
             ->where('started_at', '<=', $to)
             ->where(function ($q) use ($from) {
@@ -270,6 +267,7 @@ class SlaClockService
         $used = 0;
         foreach ($incidents as $incident) {
             $slaSeconds = $this->effectiveSecondsInWindow($incident, $from, $to, $now);
+            $pauseSeconds = $this->pauseSecondsInWindow($incident, $from, $to, $now);
             $used += $slaSeconds;
             $reason = $incident->minedu_reason instanceof MineduReason
                 ? $incident->minedu_reason->value
@@ -283,6 +281,8 @@ class SlaClockService
                 'minedu_reason' => $reason !== '' ? $reason : null,
                 'sla_seconds' => $slaSeconds,
                 'sla_label' => $this->secondsLabel($slaSeconds),
+                'pause_seconds' => $pauseSeconds,
+                'pause_label' => $this->secondsLabel($pauseSeconds),
                 'total_seconds' => $this->elapsedSeconds($incident, $now),
                 'active' => $incident->recovered_at === null,
             ];
@@ -336,6 +336,46 @@ class SlaClockService
         }
 
         return max(0, $business - $paused);
+    }
+
+    /** Parada de este ticket que cae en 08:00–16:00 y dentro de la ventana. */
+    public function pauseSecondsInWindow(
+        Incident $incident,
+        CarbonInterface $windowStart,
+        CarbonInterface $windowEnd,
+        ?CarbonInterface $now = null,
+    ): int {
+        if ($incident->started_at === null) {
+            return 0;
+        }
+        $now ??= OperationalTime::now();
+        $start = $incident->started_at->greaterThan($windowStart) ? $incident->started_at : $windowStart;
+        $rawEnd = $incident->recovered_at ?? $now;
+        $end = $rawEnd->lessThan($windowEnd) ? $rawEnd : $windowEnd;
+        if ($end->lessThanOrEqualTo($start)) {
+            return 0;
+        }
+
+        $paused = 0;
+        foreach ($this->pauseIntervals($incident, $now) as [$from, $to]) {
+            $pStart = $from->greaterThan($start) ? $from : $start;
+            $pEnd = $to->lessThan($end) ? $to : $end;
+            if ($pEnd->greaterThan($pStart)) {
+                $paused += $this->businessSeconds($pStart, $pEnd);
+            }
+        }
+
+        return $paused;
+    }
+
+    /** Preventivo, mantenimiento programado e histórico no consumen el cupo de caídas. */
+    private function countsTowardMonthlySla(Incident $incident): bool
+    {
+        return ! in_array($incident->detection_source, [
+            Incident::DETECTION_PREVENTIVE,
+            Incident::DETECTION_MAINTENANCE,
+            Incident::DETECTION_HISTORICAL,
+        ], true);
     }
 
     private function secondsLabel(int $seconds): string

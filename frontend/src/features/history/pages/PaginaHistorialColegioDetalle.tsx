@@ -7,6 +7,7 @@ import {
   GraduationCap,
   ImageDown,
   MapPin,
+  MessageSquareText,
   Pencil,
   Radio,
   RefreshCw,
@@ -30,6 +31,10 @@ import { InsigniaDesajusteUbicacion } from '../../locations/components/InsigniaD
 import { formatRelativeDateTime } from '../../../lib/fechaHora'
 import { inputClassName, statusTone, techBadgeClass } from '../../../lib/tokensUi'
 import { downloadTicketImageFromIncidentId } from '../../incidents/lib/imagenTicket'
+import {
+  PanelComentariosIncidente,
+  type ComentariosPanelState,
+} from '../../incidents/components/PanelComentariosIncidente'
 import { SelectorCausaRaiz } from '../../incidents/components/SelectorCausaRaiz'
 import { PanelAdjuntosEvidencia } from '../../incidents/components/PanelAdjuntosEvidencia'
 import { PanelInformeVisita, type InformeVisitaHandle } from '../../incidents/components/PanelInformeVisita'
@@ -86,6 +91,7 @@ export function PaginaHistorialColegioDetalle() {
   const visitRef = useRef<InformeVisitaHandle>(null)
   const [pngBusyId, setPngBusyId] = useState<number | null>(null)
   const [pngError, setPngError] = useState<string | null>(null)
+  const [comentariosPanel, setComentariosPanel] = useState<ComentariosPanelState | null>(null)
 
   const overview = useQuery({
     queryKey: ['history', 'school', id, 'overview'],
@@ -633,6 +639,23 @@ export function PaginaHistorialColegioDetalle() {
                                     <Pencil className="h-4 w-4" aria-hidden />
                                   </button>
                                 ) : null}
+                                <button
+                                  type="button"
+                                  title="Ver comentarios y fotos"
+                                  aria-label={`Ver comentarios de ${row.ticket_code ?? `caída ${row.id}`}`}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-sky-700 transition hover:border-sky-200 hover:bg-sky-50 dark:text-sky-300 dark:hover:border-sky-800 dark:hover:bg-sky-950/40"
+                                  onClick={() =>
+                                    setComentariosPanel({
+                                      incidentId: row.id,
+                                      kind: 'detalle',
+                                      cid,
+                                      local: school?.local_educativo ?? null,
+                                      ticket: row.ticket_code,
+                                    })
+                                  }
+                                >
+                                  <MessageSquareText className="h-4 w-4" aria-hidden />
+                                </button>
                                 {row.ticket_code ? (
                                   <button
                                     type="button"
@@ -809,6 +832,14 @@ export function PaginaHistorialColegioDetalle() {
             </div>
           </form>
         </div>
+      ) : null}
+
+      {comentariosPanel ? (
+        <PanelComentariosIncidente
+          panel={comentariosPanel}
+          onClose={() => setComentariosPanel(null)}
+          showEvidence
+        />
       ) : null}
     </DisenoApp>
   )

@@ -26,6 +26,18 @@ final class CidTssSearch
         ];
     }
 
+    /**
+     * Un número corto (TSS) no debe arrastrar CIDs o TSS que solo lo contienen en el medio.
+     *
+     * @param  array{needle: string, digits: string, like: string, tss: ?int}  $parsed
+     */
+    public static function prefersExact(array $parsed): bool
+    {
+        return $parsed['digits'] !== ''
+            && $parsed['needle'] === $parsed['digits']
+            && strlen($parsed['digits']) <= 4;
+    }
+
     /** Incidentes con relaciones school + networkAssignment. */
     public static function constrainIncident(Builder $query, ?string $raw): void
     {
@@ -37,17 +49,11 @@ final class CidTssSearch
         $query->where(function (Builder $q) use ($p) {
             $q->whereHas('networkAssignment', function (Builder $na) use ($p) {
                 $na->where(function (Builder $cid) use ($p) {
-                    $cid->whereRaw('LOWER(COALESCE(cid, \'\')) like ?', [$p['like']]);
-                    if ($p['digits'] !== '') {
-                        $cid->orWhere('cid', $p['digits']);
-                    }
+                    self::whereCid($cid, $p, 'cid');
                 });
             })->orWhereHas('school', function (Builder $s) use ($p) {
                 $s->where(function (Builder $tss) use ($p) {
-                    $tss->whereRaw('CAST(current_sequence AS TEXT) like ?', [$p['like']]);
-                    if ($p['tss'] !== null) {
-                        $tss->orWhere('current_sequence', $p['tss']);
-                    }
+                    self::whereTss($tss, $p, 'current_sequence');
                 });
             });
         });
@@ -64,16 +70,12 @@ final class CidTssSearch
         $query->where(function (Builder $q) use ($p) {
             $q->whereHas('activeAssignment', function (Builder $a) use ($p) {
                 $a->where(function (Builder $cid) use ($p) {
-                    $cid->whereRaw('LOWER(COALESCE(cid, \'\')) like ?', [$p['like']]);
-                    if ($p['digits'] !== '') {
-                        $cid->orWhere('cid', $p['digits']);
-                    }
+                    self::whereCid($cid, $p, 'cid');
                 });
             })->orWhere(function (Builder $tss) use ($p) {
-                $tss->whereRaw('CAST(current_sequence AS TEXT) like ?', [$p['like']]);
-                if ($p['tss'] !== null) {
-                    $tss->orWhere('current_sequence', $p['tss']);
-                }
+                $tss->where(function (Builder $inner) use ($p) {
+                    self::whereTss($inner, $p, 'current_sequence');
+                });
             });
         });
     }
@@ -88,16 +90,10 @@ final class CidTssSearch
 
         $query->where(function (Builder $q) use ($p) {
             $q->where(function (Builder $cid) use ($p) {
-                $cid->whereRaw('LOWER(COALESCE(cid, \'\')) like ?', [$p['like']]);
-                if ($p['digits'] !== '') {
-                    $cid->orWhere('cid', $p['digits']);
-                }
+                self::whereCid($cid, $p, 'cid');
             })->orWhereHas('school', function (Builder $s) use ($p) {
                 $s->where(function (Builder $tss) use ($p) {
-                    $tss->whereRaw('CAST(current_sequence AS TEXT) like ?', [$p['like']]);
-                    if ($p['tss'] !== null) {
-                        $tss->orWhere('current_sequence', $p['tss']);
-                    }
+                    self::whereTss($tss, $p, 'current_sequence');
                 });
             });
         });
@@ -113,16 +109,9 @@ final class CidTssSearch
 
         $query->where(function (Builder $q) use ($p, $cidColumn, $tssColumn) {
             $q->where(function (Builder $cid) use ($p, $cidColumn) {
-                $cid->whereRaw('LOWER(COALESCE('.$cidColumn.', \'\')) like ?', [$p['like']]);
-                if ($p['digits'] !== '') {
-                    $cid->orWhere($cidColumn, $p['digits']);
-                }
+                self::whereCid($cid, $p, $cidColumn);
             })->orWhere(function (Builder $tss) use ($p, $tssColumn) {
-                $tss->whereRaw('LOWER(COALESCE(CAST('.$tssColumn.' AS TEXT), \'\')) like ?', [$p['like']]);
-                if ($p['tss'] !== null) {
-                    $tss->orWhere($tssColumn, (string) $p['tss'])
-                        ->orWhere($tssColumn, $p['tss']);
-                }
+                self::whereTss($tss, $p, $tssColumn);
             });
         });
     }
@@ -137,20 +126,63 @@ final class CidTssSearch
 
         $cid = mb_strtolower((string) ($row['cid'] ?? ''));
         $needle = mb_strtolower($p['needle']);
+        $tss = $row['tss'] ?? $row['n'] ?? $row['current_sequence'] ?? null;
+        $tssStr = $tss === null || $tss === '' ? '' : (string) $tss;
+
+        if (self::prefersExact($p)) {
+            $digits = $p['digits'];
+
+            return ($cid !== '' && ($cid === $digits || str_starts_with($cid, $digits)))
+                || ($tssStr !== '' && ($tssStr === $digits || str_starts_with($tssStr, $digits)));
+        }
+
         if ($cid !== '' && (str_contains($cid, $needle) || ($p['digits'] !== '' && str_contains($cid, $p['digits'])))) {
             return true;
         }
-
-        $tss = $row['tss'] ?? $row['n'] ?? $row['current_sequence'] ?? null;
-        if ($tss === null || $tss === '') {
+        if ($tssStr === '') {
             return false;
         }
-        $tssStr = (string) $tss;
         if ($p['tss'] !== null && (int) $tss === $p['tss']) {
             return true;
         }
 
         return str_contains(mb_strtolower($tssStr), $needle)
             || ($p['digits'] !== '' && str_contains($tssStr, $p['digits']));
+    }
+
+    /**
+     * @param  array{needle: string, digits: string, like: string, tss: ?int}  $parsed
+     */
+    private static function whereCid(Builder $query, array $parsed, string $column): void
+    {
+        if (self::prefersExact($parsed)) {
+            $query->where($column, $parsed['digits'])
+                ->orWhere($column, 'like', $parsed['digits'].'%');
+
+            return;
+        }
+
+        $query->whereRaw('LOWER(COALESCE('.$column.', \'\')) like ?', [$parsed['like']]);
+        if ($parsed['digits'] !== '') {
+            $query->orWhere($column, $parsed['digits']);
+        }
+    }
+
+    /**
+     * @param  array{needle: string, digits: string, like: string, tss: ?int}  $parsed
+     */
+    private static function whereTss(Builder $query, array $parsed, string $column): void
+    {
+        if (self::prefersExact($parsed)) {
+            $query->where($column, $parsed['tss'])
+                ->orWhereRaw('CAST('.$column.' AS TEXT) like ?', [$parsed['digits'].'%']);
+
+            return;
+        }
+
+        $query->whereRaw('CAST('.$column.' AS TEXT) like ?', [$parsed['like']]);
+        if ($parsed['tss'] !== null) {
+            $query->orWhere($column, $parsed['tss']);
+        }
     }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -20,6 +20,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { useAuth } from '../../auth/context/ContextoAuth'
+import { borrarFiltro, guardarFiltro, leerFiltro } from '../../../lib/filtrosSesion'
 import { DisenoApp } from '../../../layouts/DisenoApp'
 import { EncabezadoPagina } from '../../../components/ui/EncabezadoPagina'
 import { SectionCard } from '../../../components/ui/Tarjeta'
@@ -215,19 +216,25 @@ export function PaginaCaidasActivas({
   durationCaption?: string
 }) {
   const [searchParams] = useSearchParams()
-  const [search, setSearch] = useState('')
+  const filterKey = `noc.filtros.caidas.${title}`
+  const storedFilters = leerFiltro(filterKey)
+  const [search, setSearch] = useState(storedFilters.search ?? '')
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(25)
-  const [followup, setFollowup] = useState(presetFollowup ?? '')
-  const [listaEstado, setListaEstado] = useState('')
-  const [reopenedScope, setReopenedScope] = useState<'' | 'only' | 'exclude'>('')
-  const [managementScope, setManagementScope] = useState<'' | 'managing' | 'new'>('')
-  const [provincia, setProvincia] = useState(searchParams.get('provincia') ?? '')
-  const [distrito, setDistrito] = useState(searchParams.get('distrito') ?? '')
-  const [tecnologia, setTecnologia] = useState('')
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
-  const [duration, setDuration] = useState<DurationBucket>('')
+  const [followup, setFollowup] = useState(storedFilters.followup ?? presetFollowup ?? '')
+  const [listaEstado, setListaEstado] = useState(storedFilters.listaEstado ?? '')
+  const [reopenedScope, setReopenedScope] = useState<'' | 'only' | 'exclude'>(
+    storedFilters.reopenedScope === 'only' || storedFilters.reopenedScope === 'exclude' ? storedFilters.reopenedScope : '',
+  )
+  const [managementScope, setManagementScope] = useState<'' | 'managing' | 'new'>(
+    storedFilters.managementScope === 'managing' || storedFilters.managementScope === 'new' ? storedFilters.managementScope : '',
+  )
+  const [provincia, setProvincia] = useState(searchParams.get('provincia') ?? storedFilters.provincia ?? '')
+  const [distrito, setDistrito] = useState(searchParams.get('distrito') ?? storedFilters.distrito ?? '')
+  const [tecnologia, setTecnologia] = useState(storedFilters.tecnologia ?? '')
+  const [fromDate, setFromDate] = useState(storedFilters.fromDate ?? '')
+  const [toDate, setToDate] = useState(storedFilters.toDate ?? '')
+  const [duration, setDuration] = useState<DurationBucket>((storedFilters.duration as DurationBucket) || '')
   const [manageId, setManageId] = useState<number | null>(null)
   const [comentariosPanel, setComentariosPanel] = useState<ComentariosPanelState | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
@@ -244,23 +251,35 @@ export function PaginaCaidasActivas({
   const canManage = Boolean(user?.permissions?.includes('incidents.manage'))
   const now = useAhora()
 
-  // Al cambiar de pestaña (misma página React), resetear filtros de UI.
-  // La cola (pendiente / en gestión) ya la define `filter`; el dropdown arranca en "Todos".
+  // Cada cola guarda su filtro. Solo Limpiar lo borra; un restablecimiento no lo toca.
   useEffect(() => {
-    setSearch('')
-    setFollowup(presetFollowup ?? '')
-    setReopenedScope('')
-    setManagementScope('')
-    setTecnologia('')
-    setFromDate('')
-    setToDate('')
-    setDuration('')
-    setPage(1)
-    setSelectedIds(new Set())
-    setReportKeys(new Set())
-    setProvincia(searchParams.get('provincia') ?? '')
-    setDistrito(searchParams.get('distrito') ?? '')
-  }, [title, presetFollowup])
+    guardarFiltro(filterKey, {
+      search,
+      followup,
+      listaEstado,
+      reopenedScope,
+      managementScope,
+      provincia,
+      distrito,
+      tecnologia,
+      fromDate,
+      toDate,
+      duration,
+    })
+  }, [
+    filterKey,
+    search,
+    followup,
+    listaEstado,
+    reopenedScope,
+    managementScope,
+    provincia,
+    distrito,
+    tecnologia,
+    fromDate,
+    toDate,
+    duration,
+  ])
 
   useEffect(() => {
     setProvincia(searchParams.get('provincia') ?? '')
@@ -268,7 +287,9 @@ export function PaginaCaidasActivas({
     setPage(1)
   }, [searchParams])
 
-  const outages = useOutages(useValorDebounce(search.trim()), 30_000, source)
+  const searchLive = useValorDebounce(search.trim())
+  const outages = useOutages(searchLive, 30_000, source)
+  const retainedRows = useRef<{ key: string; rows: OutageRow[] }>({ key: '', rows: [] })
   const openedLabel = clockTitle ?? (durationSource === 'current_down' ? 'Caída actual' : 'Caída')
   const summary = useDashboardSummary(30_000)
   const { prtg } = useManualSync()
@@ -277,10 +298,25 @@ export function PaginaCaidasActivas({
 
   // Caídas activas: orden del servidor (started_at DESC).
   // Caídas totales: la columna muestra el downtime actual, así que se ordena por esa hora, la más reciente arriba.
-  const scoped = useMemo(() => {
+  const { scoped, retainedKeys } = useMemo(() => {
     const data = outages.data?.data ?? []
-    return filter ? data.filter(filter) : data
-  }, [outages.data, filter])
+    const live = filter ? data.filter(filter) : data
+    if (!searchLive || !outages.data || outages.isPlaceholderData) {
+      if (!searchLive) retainedRows.current = { key: '', rows: [] }
+      return { scoped: live, retainedKeys: new Set<string>() }
+    }
+    if (retainedRows.current.key !== searchLive) {
+      retainedRows.current = { key: searchLive, rows: live }
+      return { scoped: live, retainedKeys: new Set<string>() }
+    }
+    const liveKeys = new Set(live.map(rowKey))
+    const extras = retainedRows.current.rows
+      .filter((row) => !liveKeys.has(rowKey(row)))
+      .map((row) => ({ ...row, estado_prtg: 'OPERATIVO' as OutageRow['estado_prtg'] }))
+    const merged = [...live, ...extras]
+    retainedRows.current = { key: searchLive, rows: merged }
+    return { scoped: merged, retainedKeys: new Set(extras.map(rowKey)) }
+  }, [outages.data, outages.isPlaceholderData, filter, searchLive])
 
   const technologies = useMemo(
     () => Array.from(new Set(scoped.map((r) => r.tecnologia).filter((t): t is string => Boolean(t)))).sort(),
@@ -412,6 +448,8 @@ export function PaginaCaidasActivas({
     }
 
   const clearFilters = () => {
+    borrarFiltro(filterKey)
+    retainedRows.current = { key: '', rows: [] }
     setSearch('')
     setFollowup(presetFollowup ?? '')
     setListaEstado('')
@@ -756,6 +794,12 @@ export function PaginaCaidasActivas({
           </div>
         ) : null}
 
+        {retainedKeys.size > 0 ? (
+          <p className="mb-3 text-[13px] text-slate-500">
+            El filtro sigue activo. Los que ya se restablecieron se quedan en la lista hasta que pulses Limpiar.
+          </p>
+        ) : null}
+
         {rows.length > 0 ? (
           <>
             <DataTableContainer
@@ -876,6 +920,7 @@ export function PaginaCaidasActivas({
                       showManagementTag={showManagementTag}
                       showEnergy={showEnergy}
                       showSelect={showSelect}
+                      retained={retainedKeys.has(rowKey(row))}
                       selectKey={canSelectReport ? reportKey(row) : null}
                       selected={
                         canSelectReport
@@ -1057,6 +1102,7 @@ function OutageTableRow({
   durationSource,
   durationCaption,
   showSelect = false,
+  retained = false,
   showEnergy = false,
   selectKey = null,
   selected = false,
@@ -1079,6 +1125,7 @@ function OutageTableRow({
   durationCaption: string
   showManagementTag?: boolean
   showSelect?: boolean
+  retained?: boolean
   showEnergy?: boolean
   selectKey?: string | null
   selected?: boolean
@@ -1139,6 +1186,11 @@ function OutageTableRow({
         <div className="flex min-w-0 flex-col items-start gap-1">
           <div className="flex flex-wrap items-center gap-1">
             <PrtgStatusBadge status={row.estado_prtg} />
+            {retained ? (
+              <Insignia tone="neutral" className="!text-[10px]" title="Ya no está caído. El filtro lo conserva hasta Limpiar.">
+                En el filtro
+              </Insignia>
+            ) : null}
             {row.is_intermittent_watch ? (
               <Insignia tone="warning" className="!text-[10px]" title="Advertencia PRTG sin ticket; no es caída">
                 Intermitente

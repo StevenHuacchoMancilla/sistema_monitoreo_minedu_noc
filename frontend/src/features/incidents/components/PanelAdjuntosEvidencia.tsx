@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ImagePlus, Trash2, Upload } from 'lucide-react'
+import { Film, ImagePlus, Trash2, Upload } from 'lucide-react'
 import { ApiError } from '../../../api/clienteHttp'
 import { endpoints } from '../../../api/endpoints'
 import { Boton } from '../../../components/ui/Boton'
@@ -34,11 +34,40 @@ function filesFromDataTransfer(data: DataTransfer | null): File[] {
   return fromItems
 }
 
-function onlyImages(files: File[]): { images: File[]; rejected: boolean } {
-  const images = files.filter(
-    (file) => file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(file.name),
-  )
-  return { images, rejected: files.length > 0 && images.length === 0 }
+const MAX_FILE_BYTES = 200 * 1024 * 1024
+const MEDIA_EXT = /\.(jpe?g|png|webp|gif|mp3|wav|ogg|m4a|aac|flac|mp4|mov|webm|avi|mkv|m4v)$/i
+
+function isMediaFile(file: File): boolean {
+  return file.type.startsWith('image/') || file.type.startsWith('audio/') || file.type.startsWith('video/') || MEDIA_EXT.test(file.name)
+}
+
+function mediaKind(mime: string | null | undefined, name: string): 'image' | 'audio' | 'video' | 'file' {
+  const type = (mime ?? '').toLowerCase()
+  if (type.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(name)) return 'image'
+  if (type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(name)) return 'audio'
+  if (type.startsWith('video/') || /\.(mp4|mov|webm|avi|mkv|m4v)$/i.test(name)) return 'video'
+  return 'file'
+}
+
+function formatSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`
+}
+
+function acceptMedia(files: File[]): { accepted: File[]; rejected: string | null } {
+  const accepted: File[] = []
+  const badType: string[] = []
+  const tooBig: string[] = []
+  for (const file of files) {
+    if (!isMediaFile(file)) badType.push(file.name)
+    else if (file.size > MAX_FILE_BYTES) tooBig.push(file.name)
+    else accepted.push(file)
+  }
+  const parts = [
+    badType.length ? `No se aceptan: ${badType.join(', ')}. Solo imagen, audio o video.` : '',
+    tooBig.length ? `Superan 200 MB: ${tooBig.join(', ')}.` : '',
+  ].filter(Boolean)
+  return { accepted, rejected: parts.length ? parts.join(' ') : null }
 }
 
 export function PanelAdjuntosEvidencia({
@@ -110,7 +139,7 @@ export function PanelAdjuntosEvidencia({
     },
     onError: (err: unknown) => {
       setProgress(null)
-      setError(err instanceof Error ? err.message : 'No se pudieron subir las imágenes.')
+      setError(err instanceof Error ? err.message : 'No se pudieron subir los archivos.')
     },
   })
 
@@ -138,12 +167,9 @@ export function PanelAdjuntosEvidencia({
   }
 
   const acceptDroppedFiles = (data: DataTransfer | null) => {
-    const { images, rejected } = onlyImages(filesFromDataTransfer(data))
-    if (rejected) {
-      setError('Solo se aceptan imágenes JPG, PNG, WEBP o GIF.')
-      return
-    }
-    onPick(images)
+    const { accepted, rejected } = acceptMedia(filesFromDataTransfer(data))
+    if (rejected) setError(rejected)
+    onPick(accepted)
   }
 
   const resetDrag = () => {
@@ -192,10 +218,10 @@ export function PanelAdjuntosEvidencia({
         <div>
           <h3 className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-slate-100">
             <ImagePlus className="h-4 w-4" aria-hidden />
-            Evidencias (imagen)
+            Evidencias
           </h3>
           <p className="mt-0.5 text-[12px] text-slate-500">
-            Arrastra las fotos aquí o usa el botón. JPG, PNG, WEBP o GIF · máx. 5 MB c/u.
+            Imagen, audio o video. JPG, PNG, MP3, WAV, M4A, MP4, MOV, WEBM · máx. 200 MB c/u.
           </p>
         </div>
         {!readOnly ? (
@@ -204,15 +230,17 @@ export function PanelAdjuntosEvidencia({
               id={inputId}
               ref={inputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+              accept="image/*,audio/*,video/*,.jpg,.jpeg,.png,.webp,.gif,.mp3,.wav,.ogg,.m4a,.aac,.mp4,.mov,.webm,.avi,.mkv"
               multiple
               className="sr-only"
               onChange={(event) => {
                 // FileList es live: si se limpia value antes de copiar, length queda 0
                 // y la subida sale en silencio (Chrome/Edge en Windows).
-                const files = event.target.files ? Array.from(event.target.files) : []
+                const picked = event.target.files ? Array.from(event.target.files) : []
                 event.target.value = ''
-                onPick(files)
+                const { accepted, rejected } = acceptMedia(picked)
+                if (rejected) setError(rejected)
+                onPick(accepted)
               }}
             />
             <Boton
@@ -224,7 +252,7 @@ export function PanelAdjuntosEvidencia({
               onClick={() => inputRef.current?.click()}
               aria-controls={inputId}
             >
-              {upload.isPending ? progress ?? 'Subiendo…' : 'Subir imágenes'}
+              {upload.isPending ? progress ?? 'Subiendo…' : 'Subir archivos'}
             </Boton>
           </>
         ) : null}
@@ -247,10 +275,10 @@ export function PanelAdjuntosEvidencia({
               ? progress ?? 'Subiendo…'
               : dragOver
                 ? 'Suelta para subir'
-                : 'Suelta las imágenes aquí'}
+                : 'Suelta imágenes, audios o videos aquí'}
           </span>
           <span className="text-[11px] text-slate-400 dark:text-slate-500">
-            También puedes hacer clic o usar el botón Subir imágenes
+            También puedes hacer clic o usar el botón Subir archivos. Máximo 200 MB por archivo.
           </span>
         </button>
       ) : null}
@@ -273,14 +301,25 @@ export function PanelAdjuntosEvidencia({
               key={item.id}
               className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700"
             >
-              <a href={item.url} target="_blank" rel="noreferrer" className="block bg-slate-50 dark:bg-slate-950">
-                <img
-                  src={item.url}
-                  alt={item.original_name}
-                  className="h-36 w-full object-cover"
-                  loading="lazy"
-                />
-              </a>
+              {(() => {
+                const kind = mediaKind(item.mime, item.original_name)
+                if (kind === 'video') {
+                  return <video src={item.url} controls preload="metadata" className="h-36 w-full bg-black object-contain" />
+                }
+                if (kind === 'audio') {
+                  return (
+                    <div className="flex h-36 flex-col items-center justify-center gap-2 bg-slate-50 px-3 dark:bg-slate-950">
+                      <Film className="h-5 w-5 text-slate-400" aria-hidden />
+                      <audio src={item.url} controls preload="metadata" className="w-full" />
+                    </div>
+                  )
+                }
+                return (
+                  <a href={item.url} target="_blank" rel="noreferrer" className="block bg-slate-50 dark:bg-slate-950">
+                    <img src={item.url} alt={item.original_name} className="h-36 w-full object-cover" loading="lazy" />
+                  </a>
+                )
+              })()}
               <div className="flex items-start justify-between gap-2 px-2.5 py-2">
                 <div className="min-w-0">
                   <p
@@ -291,7 +330,7 @@ export function PanelAdjuntosEvidencia({
                   </p>
                   <p className="text-[11px] text-slate-500">
                     {item.uploaded_by ?? 'Usuario'}
-                    {item.size ? ` · ${(item.size / 1024).toFixed(0)} KB` : ''}
+                    {item.size ? ` · ${formatSize(item.size)}` : ''}
                   </p>
                 </div>
                 {!readOnly ? (

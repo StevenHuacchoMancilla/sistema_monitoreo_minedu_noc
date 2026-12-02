@@ -324,6 +324,8 @@ export type SchoolSlaMonthlyIncident = {
   minedu_reason: string | null
   sla_seconds: number
   sla_label: string
+  pause_seconds?: number
+  pause_label?: string
   total_seconds: number
   active: boolean
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Notifications\Services;
 
+use App\Domain\Incidents\Services\SlaClockService;
 use App\Domain\Incidents\Support\OutageDuration;
 use App\Enums\FieldDispatchStatus;
 use App\Enums\FollowupStatus;
@@ -9,11 +10,17 @@ use App\Enums\MonitoringStatus;
 use App\Enums\RecoveryReviewStatus;
 use App\Models\FieldDispatch;
 use App\Models\Incident;
+use App\Models\NetworkAssignment;
+use App\Models\School;
 use App\Support\OperationalTime;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class OperationalAlertService
 {
+    public function __construct(private readonly SlaClockService $sla) {}
+
     /**
      * Caídas y restablecimientos recientes en un solo payload (aviso flotante).
      *
@@ -232,6 +239,176 @@ class OperationalAlertService
                 'pending_review' => $rows->count(),
             ],
         ];
+    }
+
+    /**
+     * Avisos de cupo mensual. Urbano (6 h): 2 h, 4 h y 6 h. Rural (36 h): cada 6 h.
+     * Una tarjeta por colegio que ya cruzó un aviso. El texto lista cada ticket y el total del mes.
+     *
+     * @return array{data: list<array<string, mixed>>, meta: array{total: int}}
+     */
+    public function slaAlerts(): array
+    {
+        $month = OperationalTime::now()->format('Y-m');
+
+        /** @var array{data: list<array<string, mixed>>, meta: array{total: int}} $payload */
+        $payload = Cache::remember('noc.sla-alerts.'.$month, 45, function () use ($month) {
+            $from = OperationalTime::dayStart($month.'-01');
+            $lastDay = Carbon::parse($month.'-01', OperationalTime::tz())->endOfMonth()->toDateString();
+            $to = OperationalTime::dayEnd($lastDay);
+
+            $schoolIds = Incident::query()
+                ->falls()
+                ->whereNotNull('school_id')
+                ->whereNotNull('started_at')
+                ->where('started_at', '<=', $to)
+                ->where(function ($q) use ($from) {
+                    $q->whereNull('recovered_at')->orWhere('recovered_at', '>=', $from);
+                })
+                ->distinct()
+                ->pluck('school_id');
+
+            $schools = School::query()
+                ->whereIn('id', $schoolIds)
+                ->get(['id', 'local_educativo', 'codigo_local', 'provincia'])
+                ->keyBy('id');
+            $cids = NetworkAssignment::query()
+                ->whereIn('school_id', $schoolIds)
+                ->orderByDesc('id')
+                ->get(['school_id', 'cid'])
+                ->unique('school_id')
+                ->pluck('cid', 'school_id');
+
+            $rows = [];
+            foreach ($schoolIds as $schoolId) {
+                $breakdown = $this->sla->monthlyBreakdown((int) $schoolId, $month);
+                $used = (int) $breakdown['used_seconds'];
+                $cap = (int) $breakdown['cap_seconds'];
+                if ($cap <= 0 || $used <= 0) {
+                    continue;
+                }
+                $steps = $cap <= 6 * 3600 ? [2, 4, 6] : [6, 12, 18, 24, 30, 36];
+                $level = 0;
+                foreach ($steps as $hours) {
+                    if ($used >= $hours * 3600) {
+                        $level = $hours;
+                    }
+                }
+                if ($level === 0) {
+                    continue;
+                }
+
+                $school = $schools->get((int) $schoolId);
+                $tickets = [];
+                foreach ($breakdown['incidents'] as $incident) {
+                    if ((int) ($incident['sla_seconds'] ?? 0) <= 0) {
+                        continue;
+                    }
+                    $tickets[] = [
+                        'incident_id' => (int) $incident['incident_id'],
+                        'ticket' => $incident['ticket'] ?? null,
+                        'sla_label' => (string) ($incident['sla_label'] ?? ''),
+                        'active' => (bool) ($incident['active'] ?? false),
+                    ];
+                }
+
+                $usedLabel = $this->slaHours($used);
+                $capLabel = $this->slaHours($cap);
+                $remaining = $cap - $used;
+                $over = max(0, $used - $cap);
+                $local = $school?->local_educativo;
+                $cid = $cids->get((int) $schoolId);
+                $top = $tickets[0] ?? null;
+
+                $exhausted = $used >= $cap;
+                $half = $used >= intdiv($cap, 2);
+                if ($exhausted) {
+                    $title = 'SLA del mes agotado';
+                    $severity = 'danger';
+                } else {
+                    $title = 'SLA del mes: aviso de '.$level.' h';
+                    if ($half) {
+                        $title .= ' · pasó la mitad';
+                    }
+                    $severity = 'warning';
+                }
+
+                $ticketText = $tickets === []
+                    ? 'Sin tickets con horas dentro de 08:00–16:00.'
+                    : implode(' · ', array_map(
+                        fn (array $t) => ($t['ticket'] ?: 'Inc #'.$t['incident_id']).' '.$t['sla_label'],
+                        $tickets
+                    ));
+                $body = trim(sprintf(
+                    '%s lleva %s de %s. Aviso de %d h. %s',
+                    $local ?: 'El colegio',
+                    $usedLabel,
+                    $capLabel,
+                    $level,
+                    $over > 0 ? 'Se pasó por '.$this->slaHours($over).'.' : 'Restan '.$this->slaHours(max(0, $remaining)).'.'
+                ));
+                $body .= ' Tickets: '.$ticketText;
+
+                $rows[] = [
+                    'id' => 'sla-'.$schoolId.'-'.$month.'-'.$level,
+                    'type' => 'SLA_MONTH',
+                    'severity' => $severity,
+                    'title' => $title,
+                    'body' => $body,
+                    'incident_id' => (int) ($top['incident_id'] ?? 0),
+                    'school_id' => (int) $schoolId,
+                    'cid' => $cid,
+                    'local_educativo' => $local,
+                    'codigo_local' => $school?->codigo_local,
+                    'provincia' => $school?->provincia,
+                    'recovered_at' => null,
+                    'active_field_dispatch' => false,
+                    'field_dispatch_status' => null,
+                    'href' => '/history/schools/'.$schoolId,
+                    'case_href' => '/history/schools/'.$schoolId,
+                    'used_seconds' => $used,
+                    'cap_seconds' => $cap,
+                    'used_label' => $usedLabel,
+                    'cap_label' => $capLabel,
+                    'remaining_label' => $this->slaHours(max(0, $remaining)),
+                    'over_label' => $over > 0 ? $this->slaHours($over) : null,
+                    'level_hours' => $level,
+                    'exceeded' => $exhausted,
+                    'half' => $half,
+                    'tickets' => $tickets,
+                    '_sort' => $used,
+                ];
+            }
+
+            usort($rows, function (array $a, array $b) {
+                if ($a['exceeded'] !== $b['exceeded']) {
+                    return $a['exceeded'] ? -1 : 1;
+                }
+
+                return $b['_sort'] <=> $a['_sort'];
+            });
+            $rows = array_slice($rows, 0, 40);
+            foreach ($rows as &$row) {
+                unset($row['_sort']);
+            }
+            unset($row);
+
+            return [
+                'data' => array_values($rows),
+                'meta' => ['total' => count($rows)],
+            ];
+        });
+
+        return $payload;
+    }
+
+    private function slaHours(int $seconds): string
+    {
+        $seconds = max(0, $seconds);
+        $h = intdiv($seconds, 3600);
+        $m = intdiv($seconds % 3600, 60);
+
+        return sprintf('%d h %02d min', $h, $m);
     }
 
     /**

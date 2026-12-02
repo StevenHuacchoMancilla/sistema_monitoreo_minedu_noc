@@ -47,6 +47,18 @@ return [
             'report' => false,
         ],
 
+        // Fotos de tickets. No forman parte del código ni de Git.
+        // Por defecto siguen en storage/app/public. En otro servidor:
+        // EVIDENCE_ROOT=D:/noc-evidencias  (o /var/noc-evidencias)
+        'evidence' => [
+            'driver' => 'local',
+            'root' => env('EVIDENCE_ROOT', storage_path('app/public')),
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

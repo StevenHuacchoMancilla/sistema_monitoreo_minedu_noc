@@ -130,7 +130,7 @@ export function BarraLateral({
   const outages = useCaidasRecientes(60, 60_000, can(P.incidentsView))
   const restorations = useRestauracionesRecientes(60, 60_000, can(P.recoveriesView))
   const nav = summary.data?.nav as Record<string, number> | undefined
-  const notifCount = alerts.data?.meta.pending_review ?? alerts.data?.data?.length ?? 0
+  const notifCount = alerts.data?.meta.total ?? alerts.data?.data?.length ?? 0
   const outageCount = outages.data?.meta.recent ?? 0
   const restorationCount = restorations.data?.meta.recent ?? 0
   const { collapsed, toggle } = useSidebar()

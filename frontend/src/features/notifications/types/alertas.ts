@@ -1,6 +1,13 @@
+export type SlaAlertTicket = {
+  incident_id: number
+  ticket: string | null
+  sla_label: string
+  active: boolean
+}
+
 export type OperationalAlert = {
   id: string
-  type: 'RECOVERY_PENDING_REVIEW' | 'RECOVERY_WITH_DISPATCH' | string
+  type: 'RECOVERY_PENDING_REVIEW' | 'RECOVERY_WITH_DISPATCH' | 'SLA_MONTH' | string
   severity: 'warning' | 'danger' | string
   title: string
   body: string
@@ -19,6 +26,14 @@ export type OperationalAlert = {
   followup_status?: string | null
   href: string
   case_href?: string
+  used_label?: string
+  cap_label?: string
+  remaining_label?: string
+  over_label?: string | null
+  level_hours?: number
+  exceeded?: boolean
+  half?: boolean
+  tickets?: SlaAlertTicket[]
 }
 
 export type OperationalAlertsResponse = {
@@ -27,5 +42,6 @@ export type OperationalAlertsResponse = {
     total: number
     with_dispatch: number
     pending_review: number
+    sla?: number
   }
 }

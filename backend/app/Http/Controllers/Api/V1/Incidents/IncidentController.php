@@ -201,6 +201,7 @@ class IncidentController extends Controller
                 'active_tracking_id' => $incident->activeTracking->first()?->id,
                 'is_grave_incident' => $incident->isOpenGrave(),
                 'is_requirement_case' => $incident->isOpenRequirement(),
+                'is_maintenance' => $incident->isOpenMaintenance(),
                 'open_requirement_count' => $openRequirementCount,
                 'has_open_requirement' => $openRequirementCount > 0 && ! $incident->isOpenRequirement(),
             ],
@@ -249,6 +250,7 @@ class IncidentController extends Controller
                 'legacy_reference' => $school?->legacy_reference,
                 'current_sequence' => $school?->current_sequence,
             ], PrtgOperationalLocation::apiFields($assignment, $school)),
+            'destino' => $this->queueDestination($incident),
             'contactos' => $contacts->values()->map(fn ($c) => [
                 'id' => $c->id,
                 'nombre' => $c->name,
@@ -648,9 +650,8 @@ class IncidentController extends Controller
             $request->user()?->name,
         );
 
-        // Correctivo sin GS01 → Incidencias (Queja/Caída ya las marcó applyOpeningGestion).
-        // GS01 → solo Mantenimientos. Requerimiento MINEDU → Requerimientos.
-        $this->maybeMarkCorrectiveAsGrave($incident->fresh() ?? $incident, $kind, $userId);
+        // Correctivo → Mantenimientos, salvo razón MINEDU que ya lo dejó en Incidencias o Requerimientos.
+        $this->placeCorrectiveInMaintenance($incident->fresh() ?? $incident, $kind);
 
         return $this->show($incident->fresh() ?? $incident);
     }
@@ -759,7 +760,7 @@ class IncidentController extends Controller
         }
 
         $kind = strtoupper((string) $data['kind']);
-        $this->maybeMarkCorrectiveAsGrave($incident->fresh() ?? $incident, $kind, $userId);
+        $this->placeCorrectiveInMaintenance($incident->fresh() ?? $incident, $kind);
 
         return $this->show($incident->fresh() ?? $incident);
     }
@@ -1199,26 +1200,33 @@ class IncidentController extends Controller
 
     public function closeGrave(Request $request, Incident $incident): JsonResponse
     {
-        $data = $request->validate([
+        $request->validate([
             'observation' => ['nullable', 'string', 'max:5000'],
+            'closed_at' => ['nullable', 'date'],
+            'comment' => ['nullable', 'string', 'max:5000'],
         ]);
 
         if (! $incident->is_grave_incident || $incident->grave_closed_at !== null) {
             return response()->json($this->show($incident)->getData(true));
         }
 
+        $at = $this->closeMoment($request, $incident);
         $userId = (int) ($request->user()?->id ?? 0);
+        $this->stampCloseComment($request, $incident, $at, $userId);
         $result = $this->operativeClose->close(
             $incident,
-            $data['observation'] ?? 'Incidencia grave cerrada.',
+            $request->input('observation') ?? 'Incidencia grave cerrada.',
             $userId,
+            $at,
         );
 
         $closed = $result['incident'];
+        $stored = OperationalTime::toStorage($at);
         $closed->update([
-            'grave_closed_at' => now(),
-            'last_contact_at' => now(),
+            'grave_closed_at' => $stored,
+            'last_contact_at' => $stored,
         ]);
+        $this->serviceTickets->close($closed, $request->user()?->name, $at);
 
         $this->listaDays->markRestablecido($closed->fresh() ?? $closed);
 
@@ -1227,26 +1235,33 @@ class IncidentController extends Controller
 
     public function closeRequirement(Request $request, Incident $incident): JsonResponse
     {
-        $data = $request->validate([
+        $request->validate([
             'observation' => ['nullable', 'string', 'max:5000'],
+            'closed_at' => ['nullable', 'date'],
+            'comment' => ['nullable', 'string', 'max:5000'],
         ]);
 
         if (! $incident->is_requirement_case || $incident->requirement_closed_at !== null) {
             return response()->json($this->show($incident)->getData(true));
         }
 
+        $at = $this->closeMoment($request, $incident);
         $userId = (int) ($request->user()?->id ?? 0);
+        $this->stampCloseComment($request, $incident, $at, $userId);
         $result = $this->operativeClose->close(
             $incident,
-            $data['observation'] ?? 'Requerimiento cerrado.',
+            $request->input('observation') ?? 'Requerimiento cerrado.',
             $userId,
+            $at,
         );
 
         $closed = $result['incident'];
+        $stored = OperationalTime::toStorage($at);
         $closed->update([
-            'requirement_closed_at' => now(),
-            'last_contact_at' => now(),
+            'requirement_closed_at' => $stored,
+            'last_contact_at' => $stored,
         ]);
+        $this->serviceTickets->close($closed, $request->user()?->name, $at);
 
         return response()->json($this->show($closed->fresh() ?? $closed)->getData(true));
     }
@@ -1383,15 +1398,20 @@ class IncidentController extends Controller
             // Por defecto true: al cerrar desde Pendiente de cierre, opción Lista = Activo
             // solo en este ticket. Una caída más nueva del mismo CID conserva su propia opción.
             'lista_activo' => ['nullable', 'boolean'],
+            'closed_at' => ['nullable', 'date'],
+            'comment' => ['nullable', 'string', 'max:5000'],
         ]);
 
+        $at = $this->closeMoment($request, $incident);
         $userId = (int) ($request->user()?->id ?? 0);
+        $this->stampCloseComment($request, $incident, $at, $userId);
         $result = $this->operativeClose->close(
             $incident,
             $data['observation'] ?? null,
             $userId,
+            $at,
         );
-        $this->serviceTickets->close($result['incident'], $request->user()?->name);
+        $this->serviceTickets->close($result['incident'], $request->user()?->name, $at);
         // Caída normal / Pendiente de cierre → Activo en Lista LLEE.
         // Restablecido solo al cerrar desde Incidencias (closeGrave).
         $closed = $result['incident']->fresh() ?? $result['incident'];
@@ -1403,6 +1423,59 @@ class IncidentController extends Controller
         }
 
         return response()->json($this->show($closed->fresh() ?? $closed)->getData(true));
+    }
+
+    /**
+     * Hora de cierre. Sin fecha, es ahora. Con fecha, tiene que ser anterior o igual a ahora
+     * y no puede quedar antes de la apertura del ticket.
+     */
+    private function closeMoment(Request $request, Incident $incident): \Carbon\CarbonInterface
+    {
+        $raw = trim((string) $request->input('closed_at', ''));
+        if ($raw === '') {
+            return OperationalTime::now();
+        }
+
+        try {
+            $at = \Illuminate\Support\Carbon::parse($raw, OperationalTime::tz());
+        } catch (\Throwable) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'closed_at' => 'La fecha de cierre no es válida.',
+            ]);
+        }
+
+        if ($at->greaterThan(OperationalTime::now())) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'closed_at' => 'La fecha de cierre no puede ser posterior a la hora actual.',
+            ]);
+        }
+
+        $incident->loadMissing('serviceTicket');
+        $opened = $incident->serviceTicket?->opened_at ?? $incident->started_at;
+        if ($opened !== null && $at->lessThan($opened)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'closed_at' => 'La fecha de cierre no puede ser anterior a la apertura del ticket.',
+            ]);
+        }
+
+        return $at;
+    }
+
+    private function stampCloseComment(Request $request, Incident $incident, \Carbon\CarbonInterface $at, int $userId): void
+    {
+        $explicit = trim((string) $request->input('closed_at', '')) !== '';
+        $comment = trim((string) $request->input('comment', ''));
+        if (! $explicit && $comment === '') {
+            return;
+        }
+
+        $this->managements->alignClosingComment(
+            $incident,
+            $at,
+            $comment !== '' ? $comment : null,
+            $userId,
+            $explicit,
+        );
     }
 
     /**
@@ -1685,43 +1758,45 @@ class IncidentController extends Controller
     }
 
     /**
-     * Correctivo → Incidencias, salvo:
-     * - causa GS01 (va a Mantenimientos vía markMaintenance),
-     * - razón MINEDU Requerimiento (ya quedó en Requerimientos),
-     * - Queja / Caída de enlace (ya las marcó applyOpeningGestion).
+     * Correctivo va a Mantenimientos.
+     * Queja / Caída de enlace ya quedaron en Incidencias y Requerimiento en su cola.
      */
-    private function maybeMarkCorrectiveAsGrave(Incident $incident, string $kind, int $userId): void
+    private function placeCorrectiveInMaintenance(Incident $incident, string $kind): void
     {
         if (strtoupper($kind) !== \App\Models\ServiceTicket::KIND_CORRECTIVE) {
             return;
         }
-        if ($incident->isOpenRequirement()) {
-            return;
-        }
-        if (\App\Models\ServiceTicket::isMaintenanceCause($incident->root_cause_code)) {
-            return;
-        }
-        if ($incident->serviceTicket?->is_maintenance) {
+        $fresh = $incident->fresh() ?? $incident;
+        if ($fresh->isOpenRequirement() || $fresh->isOpenGrave()) {
             return;
         }
 
-        $this->forceMarkGrave($incident, $userId);
+        $this->serviceTickets->markMaintenance($fresh);
     }
 
-    private function forceMarkGrave(Incident $incident, int $userId): void
+    /**
+     * @return array{label: string, path: string}
+     */
+    private function queueDestination(Incident $incident): array
     {
-        if ($incident->isOpenGrave()) {
-            return;
+        $fresh = $incident->fresh() ?? $incident;
+        if ($fresh->isOpenRequirement()) {
+            return ['label' => 'Requerimientos', 'path' => '/incidents/requerimientos'];
+        }
+        if ($fresh->isOpenGrave()) {
+            return ['label' => 'Incidencias', 'path' => '/incidents/graves'];
+        }
+        if ($fresh->isOpenMaintenance()) {
+            return ['label' => 'Mantenimientos', 'path' => '/maintenance'];
+        }
+        if ($fresh->followup_status === FollowupStatus::PendienteCierre) {
+            return ['label' => 'Pendiente de cierre', 'path' => '/incidents/pendiente-cierre'];
+        }
+        if ($fresh->followup_status === FollowupStatus::PendienteContacto && $fresh->recovered_at === null) {
+            return ['label' => 'Pendientes de gestión', 'path' => '/incidents/pendiente-gestion'];
         }
 
-        $incident->forceFill([
-            'is_grave_incident' => true,
-            'grave_opened_at' => $incident->grave_opened_at ?? now(),
-            'grave_opened_by_user_id' => $incident->grave_opened_by_user_id ?? ($userId > 0 ? $userId : null),
-            'grave_closed_at' => null,
-        ])->save();
-
-        $this->listaDays->markAverias($incident->fresh() ?? $incident);
+        return ['label' => 'En gestión', 'path' => '/incidents/managing'];
     }
 
     /**

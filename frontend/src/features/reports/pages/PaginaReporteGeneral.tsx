@@ -328,7 +328,9 @@ export function PaginaReporteGeneral() {
           />
         </div>
         <p className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-[12px] leading-snug text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
-          El total filtrado cuenta todos los registros del periodo/filtros (incluye sin ticket TGS). No es lo mismo que{' '}
+          El total filtrado cuenta todos los registros del periodo/filtros (incluye sin ticket TGS). Con{' '}
+          <span className="font-medium text-slate-700 dark:text-slate-200">Cerrados</span>, la fecha es el día en que
+          se cerró el ticket: una caída de ayer cerrada hoy entra en Hoy. No es lo mismo que{' '}
           <span className="font-medium text-slate-700 dark:text-slate-200">Histórico de tickets</span>, que cuadrea
           incidencias de la ticketera del día y puede dar otro número.
         </p>
