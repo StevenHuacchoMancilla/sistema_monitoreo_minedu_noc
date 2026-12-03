@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, ImageDown, MessageSquareText, RefreshCw, ScrollText, Search, Trash2, Wrench } from 'lucide-react'
+import { CircleX, Eye, ImageDown, MessageSquareText, RefreshCw, ScrollText, Search, SquarePen, Trash2, Wrench } from 'lucide-react'
 import { DisenoApp } from '../../../layouts/DisenoApp'
 import { EncabezadoPagina } from '../../../components/ui/EncabezadoPagina'
 import { TarjetaFiltro } from '../../../components/ui/TarjetaFiltro'
@@ -321,16 +321,22 @@ export function PaginaMantenimiento() {
                                 >
                                   <ScrollText className="h-4 w-4" aria-hidden />
                                 </BotonIcono>
-                                <Boton type="button" size="sm" variant="secondary" onClick={() => setManageId(row.incident_id)}>
-                                  {tab === 'ABIERTO' && canManage ? 'Editar' : 'Ver'}
-                                </Boton>
+                                <BotonIcono
+                                  label={tab === 'ABIERTO' && canManage ? 'Editar' : 'Ver'}
+                                  onClick={() => setManageId(row.incident_id)}
+                                  className="!size-8 text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:text-blue-300"
+                                >
+                                  {tab === 'ABIERTO' && canManage ? (
+                                    <SquarePen className="h-4 w-4" aria-hidden />
+                                  ) : (
+                                    <Eye className="h-4 w-4" aria-hidden />
+                                  )}
+                                </BotonIcono>
                               </>
                             ) : null}
-                            <Boton
-                              type="button"
-                              size="sm"
-                              variant="secondary"
-                              loading={pngBusy === row.ticket_code}
+                            <BotonIcono
+                              label="Descargar imagen"
+                              disabled={pngBusy === row.ticket_code}
                               onClick={() => {
                                 setPngBusy(row.ticket_code)
                                 void descargarTicketMantenimientoPng(row)
@@ -339,32 +345,29 @@ export function PaginaMantenimiento() {
                                   )
                                   .finally(() => setPngBusy(null))
                               }}
+                              className="!size-8 text-teal-700 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none dark:text-teal-300"
                             >
-                              <ImageDown className="h-3.5 w-3.5" />
-                              Imagen
-                            </Boton>
+                              <ImageDown className="h-4 w-4" aria-hidden />
+                            </BotonIcono>
                             {tab === 'ABIERTO' && canManage && row.incident_id ? (
-                              <Boton
-                                type="button"
-                                size="sm"
-                                loading={closeTicket.isPending && closeTicket.variables?.incidentId === row.incident_id}
+                              <BotonIcono
+                                label="Cerrar ticket"
+                                disabled={closeTicket.isPending && closeTicket.variables?.incidentId === row.incident_id}
                                 onClick={() => setCloseTarget(row)}
+                                className="!size-8 text-red-600 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:outline-none dark:text-red-400"
                               >
-                                <Download className="h-3.5 w-3.5" />
-                                Cerrar
-                              </Boton>
+                                <CircleX className="h-4 w-4" aria-hidden />
+                              </BotonIcono>
                             ) : null}
                             {canManage && row.incident_id ? (
-                              <Boton
-                                type="button"
-                                size="sm"
-                                variant="danger"
-                                loading={deleteTicket.isPending && deleteTicket.variables === row.incident_id}
+                              <BotonIcono
+                                label="Eliminar"
+                                disabled={deleteTicket.isPending && deleteTicket.variables === row.incident_id}
                                 onClick={() => setDeleteRow(row)}
+                                className="!size-8 text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none dark:text-rose-400"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                Eliminar
-                              </Boton>
+                                <Trash2 className="h-4 w-4" aria-hidden />
+                              </BotonIcono>
                             ) : null}
                           </div>
                         </td>
