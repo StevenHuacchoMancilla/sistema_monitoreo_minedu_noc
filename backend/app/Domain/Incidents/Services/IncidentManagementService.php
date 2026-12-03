@@ -253,6 +253,21 @@ class IncidentManagementService
                         'created_at' => now(),
                     ]);
                 }
+            } elseif (filled($fresh->root_cause_code)) {
+                $left = $this->serviceTickets->releaseFromMaintenance($fresh);
+                if ($left !== null) {
+                    $fresh = $fresh->fresh() ?? $fresh;
+                    $where = $this->queueAfterMaintenance($fresh);
+                    IncidentUpdate::query()->create([
+                        'incident_id' => $fresh->id,
+                        'type' => 'SYSTEM',
+                        'status_before' => $fresh->followup_status?->value,
+                        'status_after' => $fresh->followup_status?->value,
+                        'observation' => 'Salió de Mantenimientos: la causa raíz ya no es mantenimiento. El caso queda en '.$where.'.',
+                        'user_id' => $userId > 0 ? $userId : null,
+                        'created_at' => now(),
+                    ]);
+                }
             }
 
             $this->audit->record(
@@ -376,6 +391,24 @@ class IncidentManagementService
         ])->save();
 
         return true;
+    }
+
+    private function queueAfterMaintenance(Incident $incident): string
+    {
+        if ($incident->isOpenGrave()) {
+            return 'Incidencias';
+        }
+        if ($incident->isOpenRequirement()) {
+            return 'Requerimientos';
+        }
+        if ($incident->followup_status === FollowupStatus::PendienteCierre) {
+            return 'Pendiente de cierre';
+        }
+        if ($incident->followup_status === FollowupStatus::PendienteContacto && $incident->recovered_at === null) {
+            return 'Pendientes de gestión';
+        }
+
+        return 'En gestión';
     }
 
     /**

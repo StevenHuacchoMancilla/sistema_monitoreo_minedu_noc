@@ -140,6 +140,34 @@ class ServiceTicketService
         return $ticket->fresh() ?? $ticket;
     }
 
+    /**
+     * La causa raíz ya no es mantenimiento (GS01): sale de esa cola y deja de ser
+     * preventivo, correctivo o asignación libre.
+     */
+    public function releaseFromMaintenance(Incident $incident): ?ServiceTicket
+    {
+        if (ServiceTicket::isMaintenanceCause($incident->root_cause_code)) {
+            return null;
+        }
+
+        $ticket = ServiceTicket::query()->where('incident_id', $incident->id)->first();
+        if ($ticket === null || ! $ticket->is_maintenance) {
+            return null;
+        }
+
+        $ticket->is_maintenance = false;
+        $ticket->kind = '';
+        $ticket->save();
+
+        if (in_array($incident->detection_source, [Incident::DETECTION_MAINTENANCE, Incident::DETECTION_PREVENTIVE], true)) {
+            $incident->forceFill([
+                'detection_source' => $incident->recovered_at === null ? 'REALTIME_SYNC' : null,
+            ])->save();
+        }
+
+        return $ticket->fresh() ?? $ticket;
+    }
+
     public function shouldMarkMaintenance(Incident $incident, ?ServiceTicket $ticket = null): bool
     {
         if ($ticket?->isPreventive() || $incident->isPreventive()) {

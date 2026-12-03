@@ -55,7 +55,8 @@ class ServiceTicket extends Model
         return match (strtoupper(trim((string) $kind))) {
             self::KIND_PREVENTIVE => 'Preventivo',
             self::KIND_FREE => 'Asignación libre',
-            default => 'Correctivo',
+            self::KIND_CORRECTIVE => 'Correctivo',
+            default => '',
         };
     }
 

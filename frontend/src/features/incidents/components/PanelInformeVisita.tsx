@@ -113,8 +113,7 @@ export const PanelInformeVisita = forwardRef<
         {ticket?.ticket_code ? (
           <>
             Ticket <strong className="text-slate-800 dark:text-slate-100">{ticket.ticket_code}</strong>
-            {' · '}
-            {ticket.kind_label}
+            {ticket.kind_label ? ` · ${ticket.kind_label}` : ''}
             {maintenance ? ' · Mantenimiento' : ''}
             {' · '}
             {ticket.status === 'CERRADO' ? 'Cerrado' : 'Abierto'}
