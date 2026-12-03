@@ -218,6 +218,8 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
   const [closingQueue, setClosingQueue] = useState(false)
   const [deleteReqRow, setDeleteReqRow] = useState<QueueRow | null>(null)
   const [deletingReq, setDeletingReq] = useState(false)
+  const [deletePendienteRow, setDeletePendienteRow] = useState<QueueRow | null>(null)
+  const [deletingPendiente, setDeletingPendiente] = useState(false)
 
   const filterKey = `noc.filtros.cola.${kind}`
   const [search, setSearch] = useState(() => leerFiltro(filterKey).search ?? '')
@@ -756,7 +758,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
           <DataTableContainer className={isPolished ? 'rounded-xl border-slate-200/80 shadow-none dark:border-slate-800' : ''}>
             <table
               className={`${tableClassName}${isPendienteCierre ? ' table-fixed' : ''}${isGraves ? ' min-w-[1260px]' : isPolished ? ' min-w-[1080px]' : ''}`}
-              style={isPendienteCierre ? { minWidth: canSelectMany ? 1280 : 1180 } : undefined}
+              style={isPendienteCierre ? { minWidth: canSelectMany ? 1384 : 1284 } : undefined}
             >
               {isPendienteCierre ? (
                 <colgroup>
@@ -770,7 +772,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                   <col className="w-[7.5rem]" />
                   <col className="w-[7rem]" />
                   <col className="w-[7rem]" />
-                  <col className="w-[9.5rem]" />
+                  <col className="w-[16rem]" />
                 </colgroup>
               ) : isGraves ? (
                 <colgroup>
@@ -1027,6 +1029,13 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                                   >
                                     <CircleX className="h-4 w-4" aria-hidden />
                                   </BotonIcono>
+                                  <BotonIcono
+                                    label="Eliminar"
+                                    onClick={() => setDeletePendienteRow(row)}
+                                    className="!size-8 text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none dark:text-rose-400"
+                                  >
+                                    <Trash2 className="h-4 w-4" aria-hidden />
+                                  </BotonIcono>
                                 </>
                               ) : null}
                             </>
@@ -1168,7 +1177,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                 </h2>
                 <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
                   {isPendienteCierre
-                    ? 'Iconos: ver comentarios, detalle de evento, seguir caso, mantener en gestión y cerrar ticket.'
+                    ? 'Iconos: ver comentarios, detalle de evento, seguir caso, mantener en gestión, cerrar ticket y eliminar.'
                     : isGraves
                       ? 'Ver detalle y detalle de evento muestran comentarios y fotos. El expediente completo sigue en el ojito / ficha del caso.'
                       : 'Incluye tipo de energía del colegio para priorizar atención en campo.'}
@@ -1461,6 +1470,47 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
               setActionError(err instanceof Error ? err.message : 'No se pudo eliminar el requerimiento.')
             })
             .finally(() => setDeletingReq(false))
+        }}
+      />
+
+      <DialogoConfirmar
+        open={deletePendienteRow !== null}
+        title="Eliminar pendiente de cierre"
+        description={
+          deletePendienteRow
+            ? `Se eliminará el caso${deletePendienteRow.cid ? ` CID ${deletePendienteRow.cid}` : ''}${
+                deletePendienteRow.tss != null ? ` · TSS ${deletePendienteRow.tss}` : ''
+              }${
+                deletePendienteRow.local_educativo ? ` · ${deletePendienteRow.local_educativo}` : ''
+              }. Se borran el ticket, sus comentarios y este registro. Úsalo cuando se creó por error y no hubo caída. Esta acción no se puede deshacer.`
+            : undefined
+        }
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        tone="danger"
+        loading={deletingPendiente}
+        onClose={() => {
+          if (!deletingPendiente) setDeletePendienteRow(null)
+        }}
+        onConfirm={() => {
+          if (!deletePendienteRow) return
+          setDeletingPendiente(true)
+          setActionError(null)
+          void endpoints
+            .deleteIncidentPendienteCierre(deletePendienteRow.incident_id)
+            .then(() => {
+              setDeletePendienteRow(null)
+              setSelectedIds((current) => {
+                const next = new Set(current)
+                next.delete(deletePendienteRow.incident_id)
+                return next
+              })
+              refresh()
+            })
+            .catch((err: unknown) => {
+              setActionError(err instanceof Error ? err.message : 'No se pudo eliminar el pendiente de cierre.')
+            })
+            .finally(() => setDeletingPendiente(false))
         }}
       />
     </DisenoApp>

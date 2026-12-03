@@ -1341,6 +1341,24 @@ class IncidentController extends Controller
 
         return response()->json(['ok' => true, 'deleted_incident_id' => $deletedId]);
     }
+
+    /**
+     * Quita un pendiente de cierre creado por error (ticket manual sin caída, duplicado).
+     */
+    public function destroyPendienteCierre(Request $request, Incident $incident): JsonResponse
+    {
+        if ($incident->followup_status !== FollowupStatus::PendienteCierre || $incident->recovered_at === null) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'incident' => 'Solo se pueden eliminar casos que están en Pendiente de cierre.',
+            ]);
+        }
+
+        $deletedId = $incident->id;
+        $this->purgeIncidentCase($incident);
+
+        return response()->json(['ok' => true, 'deleted_incident_id' => $deletedId]);
+    }
+
     private function purgeIncidentCase(Incident $incident): void
     {
         \Illuminate\Support\Facades\DB::transaction(function () use ($incident): void {

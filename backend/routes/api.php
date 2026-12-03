@@ -170,6 +170,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::post('/incidents/{incident}/close-requirement', [IncidentController::class, 'closeRequirement']);
             Route::delete('/incidents/{incident}/requirement', [IncidentController::class, 'destroyRequirement']);
             Route::delete('/incidents/{incident}/maintenance', [IncidentController::class, 'destroyMaintenance']);
+            Route::delete('/incidents/{incident}/pendiente-cierre', [IncidentController::class, 'destroyPendienteCierre']);
             Route::post('/incidents/{incident}/keep-managing', [IncidentController::class, 'keepManaging']);
             Route::post('/incidents/{incident}/close-ticket', [IncidentController::class, 'closeTicket']);
             Route::post('/incidents/{incident}/clock-stop', [IncidentController::class, 'clockStop']);
