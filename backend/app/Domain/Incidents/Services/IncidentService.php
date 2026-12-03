@@ -112,11 +112,13 @@ class IncidentService
             })
             ->first();
 
-        // Sticky primero: si hay "mantener en gestión" / incidencia grave / mantenimiento,
-        // no debe nacer una caída pendiente de cero (ni quedar una huérfana sin etiqueta).
-        // Requerimiento NO absorbe re-caída: si ya recuperó y volvió a caer, arriba se aparcó
-        // y abajo nace ticket nuevo. Caídas antiguas continuas (sin recuperación) se dejan.
+        // Incidencia grave y mantenimiento reutilizan el mismo caso.
+        // Mantener en gestión ya recuperado no: ese caso sigue abierto y la caída nueva nace aparte.
+        // Requerimiento tampoco absorbe. Caídas antiguas continuas (sin recuperación) se dejan.
         $openSticky = $this->findOpenSticky($assignment->id, $active?->id);
+        if ($openSticky !== null && $this->recoveredKeepManagingStaysPut($openSticky)) {
+            $openSticky = null;
+        }
 
         if ($openSticky !== null && $openSticky->recovered_at !== null) {
             if ($active !== null && $active->id !== $openSticky->id) {
@@ -208,6 +210,9 @@ class IncidentService
             ? ' Este colegio tiene '.$openReqCount.' requerimiento'.($openReqCount === 1 ? '' : 's')
                 .' abierto'.($openReqCount === 1 ? '' : 's').' (cola aparte; no se reutiliza ese ticket).'
             : '';
+        $keptNote = $this->assignmentHasRecoveredKeepManaging($assignment->id, $incident->id)
+            ? ' El colegio tiene un caso anterior en gestión (mantener en gestión); esta caída es un ticket aparte.'
+            : '';
 
         IncidentUpdate::query()->create([
             'incident_id' => $incident->id,
@@ -217,7 +222,7 @@ class IncidentService
             'observation' => ($sensor->normalized_status === MonitoringStatus::Parcial
                 ? 'Incidencia creada por Ping en ADVERTENCIA (parcial / intermitente).'
                 : 'Incidencia creada por transición a CAÍDO (Ping).')
-                .' Clasificación: NUEVA CAÍDA. '.$clockNote.$reqNote,
+                .' Clasificación: NUEVA CAÍDA. '.$clockNote.$reqNote.$keptNote,
             'created_at' => now(),
         ]);
 
@@ -372,8 +377,35 @@ class IncidentService
     }
 
     /**
-     * Caso sticky abierto del assignment (incidencia grave / mantener en gestión / mantenimiento).
-     * Requerimiento queda fuera: no reutiliza ticket; la nueva caída PRTG nace aparte.
+     * Mantener en gestión ya operativo: el caso sigue en su cola y no absorbe la caída nueva.
+     * Incidencia grave, requerimiento y mantenimiento no entran aquí.
+     */
+    private function recoveredKeepManagingStaysPut(Incident $incident): bool
+    {
+        return $incident->recovered_at !== null
+            && $incident->isKeptInManagement()
+            && ! $incident->isOpenGrave()
+            && ! $incident->isOpenRequirement()
+            && ! $incident->isOpenMaintenance();
+    }
+
+    private function assignmentHasRecoveredKeepManaging(int $assignmentId, int $exceptIncidentId): bool
+    {
+        $rows = Incident::query()
+            ->with('serviceTicket')
+            ->where('network_assignment_id', $assignmentId)
+            ->where('id', '!=', $exceptIncidentId)
+            ->whereNotNull('recovered_at')
+            ->where('recovery_review_status', RecoveryReviewStatus::ContinueMonitoring->value)
+            ->whereIn('followup_status', FollowupStatus::managingValues())
+            ->get();
+
+        return $rows->contains(fn (Incident $incident) => $this->recoveredKeepManagingStaysPut($incident));
+    }
+
+    /**
+     * Caso sticky abierto del assignment (incidencia grave / mantener en gestión aún caído / mantenimiento).
+     * Mantener en gestión ya recuperado y requerimiento no reutilizan ticket: la caída PRTG nace aparte.
      */
     private function findOpenSticky(int $assignmentId, ?int $excludeIncidentId = null): ?Incident
     {
@@ -386,7 +418,7 @@ class IncidentService
                 $q->where(function ($g) {
                     $g->where('is_grave_incident', true)->whereNull('grave_closed_at');
                 })->orWhere(function ($k) {
-                    // CONTINUE_MONITORING con o sin recovered_at (re-caído sticky).
+                    // Misma caída todavía abajo. Si ya está operativo, no entra: la nueva caída es otro ticket.
                     $k->where('recovery_review_status', RecoveryReviewStatus::ContinueMonitoring->value)
                         ->whereIn('followup_status', FollowupStatus::managingValues());
                 })->orWhere(function ($maint) {
@@ -405,7 +437,8 @@ class IncidentService
                 });
             })
             ->orderByDesc('id')
-            ->first();
+            ->get()
+            ->first(fn (Incident $incident) => ! $this->recoveredKeepManagingStaysPut($incident));
     }
 
     /** Cierra una caída nueva que nació por error mientras existía un sticky. */

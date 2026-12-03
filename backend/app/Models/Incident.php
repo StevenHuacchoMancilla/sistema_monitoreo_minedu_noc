@@ -153,9 +153,10 @@ class Incident extends Model
     }
 
     /**
-     * Sticky de re-caída PRTG (mismo ticket): grave / mantener en gestión / mantenimiento.
-     * Requerimiento abierto NO reutiliza ticket en re-caída (isOpenRequirement sigue vivo en su cola
-     * y applyTechnicalRecovery no lo manda a Pendiente de cierre).
+     * Sticky de re-caída PRTG (mismo ticket): grave / mantener en gestión aún caído / mantenimiento.
+     * Mantener en gestión ya operativo no reabre este caso: la caída nueva es otro ticket.
+     * Requerimiento abierto tampoco reutiliza ticket (sigue en su cola y la recuperación
+     * no lo manda a Pendiente de cierre).
      */
     public function isStickyOpen(): bool
     {
@@ -165,17 +166,22 @@ class Incident extends Model
             || $this->isOpenMaintenance();
     }
 
-    /** Sticky que absorbe re-caídas PRTG (sin requerimiento). */
+    /**
+     * Sticky que absorbe re-caídas PRTG (sin requerimiento).
+     * Mantener en gestión solo absorbe mientras esa misma caída sigue abajo.
+     */
     public function absorbsPrtgRecaida(): bool
     {
-        return $this->isOpenGrave()
-            || $this->isKeptInManagement()
-            || $this->isOpenMaintenance();
+        if ($this->isOpenGrave() || $this->isOpenMaintenance()) {
+            return true;
+        }
+
+        return $this->isKeptInManagement() && $this->recovered_at === null;
     }
 
     /**
-     * Mantenido en gestión (sticky): re-cae sin ticket nuevo hasta cierre manual.
-     * Vale recuperado en PRTG o re-caído; la bandera CONTINUE_MONITORING no se pierde al reabrir.
+     * Mantenido en gestión: el caso sigue abierto aunque PRTG ya esté operativo.
+     * Si el colegio vuelve a caer, esa caída abre otro ticket; este no se reutiliza.
      */
     public function isKeptInManagement(): bool
     {

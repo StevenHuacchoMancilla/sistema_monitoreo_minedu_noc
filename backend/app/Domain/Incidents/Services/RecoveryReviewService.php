@@ -130,8 +130,8 @@ class RecoveryReviewService
     }
 
     /**
-     * Mantener en gestión aunque PRTG esté recuperado: sale de Pendiente de cierre
-     * y, si vuelve a caer, reutiliza el mismo caso/ticket.
+     * Mantener en gestión aunque PRTG esté recuperado: sale de Pendiente de cierre.
+     * Si el colegio vuelve a caer, esa caída abre un ticket nuevo; este caso no se reutiliza.
      */
     public function keepManaging(Incident $incident, int $userId, ?string $observation = null): Incident
     {
@@ -159,7 +159,7 @@ class RecoveryReviewService
                 'last_contact_at' => now(),
             ])->save();
 
-            $note = 'Mantener en gestión: el enlace está recuperado en PRTG pero el caso sigue abierto. Si vuelve a caer se reutiliza el mismo ticket.';
+            $note = 'Mantener en gestión: el enlace está recuperado en PRTG pero el caso sigue abierto. Si el colegio vuelve a caer, esa caída abre un ticket nuevo.';
             $extra = trim((string) $observation);
             if ($extra !== '') {
                 $note .= ' '.$extra;

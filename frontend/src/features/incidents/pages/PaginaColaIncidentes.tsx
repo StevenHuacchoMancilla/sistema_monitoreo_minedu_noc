@@ -1362,7 +1362,7 @@ export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
                 keepRow.tss != null ? ` · TSS ${keepRow.tss}` : ''
               }${
                 keepRow.local_educativo ? ` · ${keepRow.local_educativo}` : ''
-              } seguirá en En gestión. Si vuelve a caer, se reutiliza el mismo ticket (no se crea uno nuevo).`
+              } seguirá en En gestión. Si el colegio vuelve a caer, se abre un ticket nuevo; este caso no se reutiliza.`
             : undefined
         }
         confirmLabel="Mantener en gestión"

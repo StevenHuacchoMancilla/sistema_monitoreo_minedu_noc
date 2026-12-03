@@ -89,7 +89,7 @@ class KeepManagingStickyWorkflowTest extends TestCase
         return [$incident, $assignment, $sensor];
     }
 
-    public function test_keep_managing_survives_recover_and_refall_same_ticket(): void
+    public function test_recovered_keep_managing_stays_open_and_new_fall_opens_another_ticket(): void
     {
         [$incident, $assignment, $sensor] = $this->seedManagingDown();
         $svc = app(IncidentService::class);
@@ -108,37 +108,43 @@ class KeepManagingStickyWorkflowTest extends TestCase
 
         $sensor->update(['normalized_status' => MonitoringStatus::Caido]);
         $this->freezeLima('2026-11-09 14:00:00');
-        $reopened = $svc->ensureOpen($assignment, $sensor->fresh(), now());
+        $fresh = $svc->ensureOpen($assignment, $sensor->fresh(), now());
 
-        $this->assertSame($incident->id, $reopened->id);
-        $this->assertNull($reopened->recovered_at);
-        $this->assertTrue($reopened->isKeptInManagement());
-        $this->assertSame(RecoveryReviewStatus::ContinueMonitoring, $reopened->recovery_review_status);
-        $this->assertSame(1, Incident::query()->count());
+        $incident->refresh();
+        $this->assertNotSame($incident->id, $fresh->id);
+        $this->assertNotNull($incident->recovered_at);
+        $this->assertSame(FollowupStatus::EnGestion, $incident->followup_status);
+        $this->assertSame(RecoveryReviewStatus::ContinueMonitoring, $incident->recovery_review_status);
+        $this->assertTrue($incident->isKeptInManagement());
+        $this->assertNull($fresh->recovered_at);
+        $this->assertSame(FollowupStatus::PendienteContacto, $fresh->followup_status);
+        $this->assertFalse($fresh->isKeptInManagement());
+        $this->assertSame(2, Incident::query()->count());
 
-        // Segunda recuperación: no debe ir a Pendiente de cierre ni perder CONTINUE_MONITORING.
         $sensor->update(['normalized_status' => MonitoringStatus::Operativo]);
         $this->freezeLima('2026-11-09 15:00:00');
-        $svc->applyTechnicalRecovery($reopened->fresh(), 'PRTG UP otra vez', now());
-        $reopened->refresh();
+        $svc->applyTechnicalRecovery($fresh->fresh(), 'PRTG UP de la caída nueva', now());
+        $fresh->refresh();
+        $incident->refresh();
 
-        $this->assertNotNull($reopened->recovered_at);
-        $this->assertSame(FollowupStatus::EnGestion, $reopened->followup_status);
-        $this->assertSame(RecoveryReviewStatus::ContinueMonitoring, $reopened->recovery_review_status);
-        $this->assertTrue($reopened->isKeptInManagement());
-        $this->assertNotSame(FollowupStatus::PendienteCierre, $reopened->followup_status);
+        $this->assertSame(FollowupStatus::PendienteCierre, $fresh->followup_status);
+        $this->assertSame(FollowupStatus::EnGestion, $incident->followup_status);
+        $this->assertTrue($incident->isKeptInManagement());
 
-        // Tercera caída: sigue el mismo caso (no nace Pendiente de gestión).
         $sensor->update(['normalized_status' => MonitoringStatus::Caido]);
         $this->freezeLima('2026-11-09 16:00:00');
         $again = $svc->ensureOpen($assignment, $sensor->fresh(), now());
 
-        $this->assertSame($incident->id, $again->id);
-        $this->assertSame(1, Incident::query()->count());
-        $this->assertTrue($again->isKeptInManagement());
+        $this->assertNotSame($incident->id, $again->id);
+        $this->assertNotSame($fresh->id, $again->id);
+        $this->assertSame(FollowupStatus::PendienteContacto, $again->followup_status);
+        $this->assertSame(3, Incident::query()->count());
+        $incident->refresh();
+        $this->assertNotNull($incident->recovered_at);
+        $this->assertTrue($incident->isKeptInManagement());
     }
 
-    public function test_orphan_pendiente_is_absorbed_by_keep_managing_sticky(): void
+    public function test_new_fall_is_not_absorbed_by_recovered_keep_managing(): void
     {
         [$sticky, $assignment, $sensor] = $this->seedManagingDown();
         $svc = app(IncidentService::class);
@@ -149,8 +155,6 @@ class KeepManagingStickyWorkflowTest extends TestCase
         $sticky->refresh();
         $this->assertTrue($sticky->isKeptInManagement());
 
-        // En prod el índice es parcial (solo unrecovered). En SQLite de tests a veces queda
-        // sin WHERE; aflojamos el índice para simular la carrera real del caso 487.
         \Illuminate\Support\Facades\DB::statement('DROP INDEX IF EXISTS incidents_one_active_per_assignment_sensor');
 
         $orphan = Incident::query()->create([
@@ -169,15 +173,16 @@ class KeepManagingStickyWorkflowTest extends TestCase
         $this->freezeLima('2026-11-09 18:00:00');
         $result = $svc->ensureOpen($assignment, $sensor->fresh(), now());
 
-        $this->assertSame($sticky->id, $result->id);
+        $this->assertSame($orphan->id, $result->id);
         $this->assertNull($result->recovered_at);
-        $this->assertTrue($result->isKeptInManagement());
+        $this->assertSame(FollowupStatus::PendienteContacto, $result->followup_status);
+
+        $sticky->refresh();
+        $this->assertNotNull($sticky->recovered_at);
+        $this->assertSame(FollowupStatus::EnGestion, $sticky->followup_status);
+        $this->assertTrue($sticky->isKeptInManagement());
 
         $orphan->refresh();
-        $this->assertSame(FollowupStatus::Cerrado, $orphan->followup_status);
-        $this->assertSame(
-            1,
-            Incident::query()->whereNull('recovered_at')->where('followup_status', '!=', FollowupStatus::Cerrado->value)->count()
-        );
+        $this->assertNotSame(FollowupStatus::Cerrado, $orphan->followup_status);
     }
 }
