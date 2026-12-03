@@ -162,6 +162,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::post('/incidents/preventive', [IncidentController::class, 'storePreventive']);
             Route::put('/incidents/{incident}', [IncidentController::class, 'update']);
             Route::post('/incidents/{incident}/managements', [IncidentController::class, 'storeManagement']);
+            Route::put('/incidents/{incident}/managements/{management}', [IncidentController::class, 'updateManagement']);
+            Route::delete('/incidents/{incident}/managements/{management}', [IncidentController::class, 'destroyManagement']);
             Route::post('/incidents/{incident}/updates', [IncidentController::class, 'addUpdate']);
             Route::post('/incidents/{incident}/mark-grave', [IncidentController::class, 'markGrave']);
             Route::post('/incidents/{incident}/close-grave', [IncidentController::class, 'closeGrave']);

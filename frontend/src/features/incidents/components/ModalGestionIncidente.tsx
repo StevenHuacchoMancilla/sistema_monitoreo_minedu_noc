@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronRight, Clock3, ExternalLink, History, MapPin, Phone, Radio, Timer, X } from 'lucide-react'
+import { Check, ChevronRight, Clock3, ExternalLink, History, MapPin, Pencil, Phone, Radio, Timer, Trash2, X } from 'lucide-react'
 import { endpoints } from '../../../api/endpoints'
 import { FollowupBadge, PrtgStatusBadge } from '../../../components/monitoring/InsigniasEstado'
 import { Insignia } from '../../../components/ui/InsigniaSuave'
@@ -877,7 +877,17 @@ export function ModalGestionIncidente({
                   </div>
                 </Panel>
               )}
-              {!isBulk && data ? <RecentManagements managements={data.managements ?? []} /> : null}
+              {!isBulk && data ? (
+                <RecentManagements
+                  incidentId={incidentId}
+                  managements={data.managements ?? []}
+                  canEdit
+                  onChanged={() => {
+                    void client.invalidateQueries({ queryKey: ['incidents', incidentId] })
+                    void client.invalidateQueries({ queryKey: ['incidents', 'queue'], refetchType: 'active' })
+                  }}
+                />
+              ) : null}
                 </>
               )}
             </div>
@@ -1453,13 +1463,29 @@ function stripGestionPrefix(text: string): string {
     .trim()
 }
 
-function RecentManagements({ managements }: { managements: NonNullable<IncidentDetail['managements']> }) {
+function RecentManagements({
+  managements,
+  incidentId,
+  canEdit = false,
+  onChanged,
+}: {
+  managements: NonNullable<IncidentDetail['managements']>
+  incidentId?: number
+  canEdit?: boolean
+  onChanged?: () => void
+}) {
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [draft, setDraft] = useState('')
+  const [busyId, setBusyId] = useState<number | null>(null)
+  const [deleteId, setDeleteId] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
   const comments = managements
     .map((m) => {
       const source = String(m.detail || m.observation || '').trim()
       if (!source || /^Actualización:\s*/iu.test(source)) return null
       const text = stripGestionPrefix(source)
-      if (!text) return null
+      if (!text || m.id == null) return null
       return {
         id: m.id,
         at: m.created_at,
@@ -1469,6 +1495,48 @@ function RecentManagements({ managements }: { managements: NonNullable<IncidentD
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry != null)
 
+  const saveEdit = (id: number) => {
+    if (!incidentId) return
+    const text = draft.trim()
+    if (!text) {
+      setError('El comentario no puede quedar vacío.')
+      return
+    }
+    setBusyId(id)
+    setError(null)
+    void endpoints
+      .updateIncidentManagement(incidentId, id, text)
+      .then(() => {
+        setEditingId(null)
+        setDraft('')
+        onChanged?.()
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'No se pudo guardar el comentario.')
+      })
+      .finally(() => setBusyId(null))
+  }
+
+  const remove = (id: number) => {
+    if (!incidentId) return
+    setBusyId(id)
+    setError(null)
+    void endpoints
+      .deleteIncidentManagement(incidentId, id)
+      .then(() => {
+        setDeleteId(null)
+        if (editingId === id) {
+          setEditingId(null)
+          setDraft('')
+        }
+        onChanged?.()
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'No se pudo borrar el comentario.')
+      })
+      .finally(() => setBusyId(null))
+  }
+
   if (comments.length === 0) {
     return (
       <p className="px-1 text-[12px] text-slate-500 dark:text-slate-400">
@@ -1477,22 +1545,92 @@ function RecentManagements({ managements }: { managements: NonNullable<IncidentD
     )
   }
 
+  const pendingDelete = comments.find((comment) => comment.id === deleteId) ?? null
+
   return (
     <Panel title={`Historial de seguimiento (${comments.length})`}>
       <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">
         Solo comentarios del operador. Los cambios de estado quedan en el expediente del ticket.
       </p>
+      {error ? <p className="mb-2 text-[12px] font-semibold text-red-600">{error}</p> : null}
       <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
         {comments.map((m) => (
           <li key={m.id} className="rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-semibold text-slate-500 tabular-nums">{formatDateTime(m.at)}</span>
-              {m.by ? <span className="text-slate-500">· {m.by}</span> : null}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-semibold text-slate-500 tabular-nums">{formatDateTime(m.at)}</span>
+                {m.by ? <span className="text-slate-500">· {m.by}</span> : null}
+              </div>
+              {canEdit && editingId !== m.id ? (
+                <div className="flex shrink-0 items-center gap-1">
+                  <BotonIcono
+                    label="Editar comentario"
+                    className="!size-7 text-blue-700 dark:text-blue-300"
+                    disabled={busyId === m.id}
+                    onClick={() => {
+                      setEditingId(m.id)
+                      setDraft(m.text)
+                      setError(null)
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden />
+                  </BotonIcono>
+                  <BotonIcono
+                    label="Borrar comentario"
+                    className="!size-7 text-red-600 dark:text-red-400"
+                    disabled={busyId === m.id}
+                    onClick={() => setDeleteId(m.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  </BotonIcono>
+                </div>
+              ) : null}
             </div>
-            <p className="mt-1 whitespace-pre-line text-slate-700 dark:text-slate-300">{m.text}</p>
+            {editingId === m.id ? (
+              <div className="mt-2 space-y-2">
+                <textarea
+                  className={textareaClass}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  disabled={busyId === m.id}
+                />
+                <div className="flex justify-end gap-2">
+                  <Boton
+                    type="button"
+                    variant="ghost"
+                    disabled={busyId === m.id}
+                    onClick={() => {
+                      setEditingId(null)
+                      setDraft('')
+                    }}
+                  >
+                    Cancelar
+                  </Boton>
+                  <Boton type="button" disabled={busyId === m.id} onClick={() => saveEdit(m.id)}>
+                    Guardar
+                  </Boton>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-1 whitespace-pre-line text-slate-700 dark:text-slate-300">{m.text}</p>
+            )}
           </li>
         ))}
       </ul>
+      <DialogoConfirmar
+        open={pendingDelete !== null}
+        title="Borrar comentario"
+        description={pendingDelete ? `Se elimina el comentario de ${pendingDelete.by || 'este seguimiento'}.` : undefined}
+        confirmLabel="Borrar"
+        tone="danger"
+        loading={busyId !== null && busyId === deleteId}
+        onClose={() => {
+          if (busyId === null) setDeleteId(null)
+        }}
+        onConfirm={() => {
+          if (deleteId != null) remove(deleteId)
+        }}
+      />
     </Panel>
   )
 }

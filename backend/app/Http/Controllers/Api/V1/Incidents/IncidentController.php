@@ -517,6 +517,43 @@ class IncidentController extends Controller
         return response()->json($payload);
     }
 
+    public function updateManagement(Request $request, Incident $incident, IncidentManagement $management): JsonResponse
+    {
+        if ((int) $management->incident_id !== (int) $incident->id) {
+            return response()->json(['message' => 'El comentario no pertenece a este caso.'], 404);
+        }
+
+        $data = $request->validate([
+            'detail' => ['required', 'string', 'max:5000'],
+        ]);
+        $text = trim($data['detail']);
+        if ($text === '') {
+            return response()->json(['message' => 'El comentario no puede quedar vacío.'], 422);
+        }
+
+        if (filled($management->detail)) {
+            $management->detail = $text;
+        } elseif (filled($management->observation)) {
+            $management->observation = $text;
+        } else {
+            $management->detail = $text;
+        }
+        $management->save();
+
+        return $this->show($incident->fresh() ?? $incident);
+    }
+
+    public function destroyManagement(Incident $incident, IncidentManagement $management): JsonResponse
+    {
+        if ((int) $management->incident_id !== (int) $incident->id) {
+            return response()->json(['message' => 'El comentario no pertenece a este caso.'], 404);
+        }
+
+        $management->delete();
+
+        return $this->show($incident->fresh() ?? $incident);
+    }
+
     public function lookupSchool(Request $request): JsonResponse
     {
         $q = trim((string) $request->query('q', ''));
@@ -1304,7 +1341,6 @@ class IncidentController extends Controller
 
         return response()->json(['ok' => true, 'deleted_incident_id' => $deletedId]);
     }
-
     private function purgeIncidentCase(Incident $incident): void
     {
         \Illuminate\Support\Facades\DB::transaction(function () use ($incident): void {

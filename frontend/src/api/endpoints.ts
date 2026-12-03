@@ -94,6 +94,10 @@ export const endpoints = {
     apiPut<IncidentDetail>(`/incidents/${id}`, body),
   applyIncidentManagement: (id: number, body: ManagementPayload) =>
     apiPost<IncidentDetail>(`/incidents/${id}/managements`, body),
+  updateIncidentManagement: (incidentId: number, managementId: number, detail: string) =>
+    apiPut<IncidentDetail>(`/incidents/${incidentId}/managements/${managementId}`, { detail }),
+  deleteIncidentManagement: (incidentId: number, managementId: number) =>
+    apiDelete<IncidentDetail>(`/incidents/${incidentId}/managements/${managementId}`),
   clockStop: (id: number, action: 'start' | 'end') =>
     apiPost<IncidentDetail>(`/incidents/${id}/clock-stop`, { action }),
   lookupSchool: (q: string) =>
