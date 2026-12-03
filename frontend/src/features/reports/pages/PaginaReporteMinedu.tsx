@@ -61,9 +61,9 @@ export function PaginaReporteMinedu() {
         <>
           <div className="mb-4 grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3">
             {report.data.groups.map((group) => (
-              <div key={group.key} className={`min-w-0 rounded-xl border border-slate-200 px-4 py-3 ${TONE[group.key] ?? 'bg-white'}`}>
-                <p className="truncate text-xs font-semibold tracking-wide uppercase">{group.label}</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">{group.total}</p>
+              <div key={group.key} className={`min-w-0 rounded-xl border border-slate-200 px-4 py-3 text-slate-900 ${TONE[group.key] ?? 'bg-white'}`}>
+                <p className="truncate text-xs font-semibold tracking-wide text-slate-700 uppercase">{group.label}</p>
+                <p className="mt-1 text-2xl font-semibold text-slate-950 tabular-nums">{group.total}</p>
               </div>
             ))}
           </div>
@@ -85,15 +85,15 @@ export function PaginaReporteMinedu() {
               <tbody>
                 {report.data.rows.length === 0 ? (
                   <tr>
-                    <td className="px-3 py-8 text-center text-slate-500" colSpan={COLUMNS.length + 1}>
+                    <td className="bg-white px-3 py-8 text-center text-slate-700" colSpan={COLUMNS.length + 1}>
                       Sin registros. Asigna Caída de enlace, Requerimiento o Queja en la gestión.
                     </td>
                   </tr>
                 ) : report.data.rows.map((row, index) => (
-                  <tr key={String(row.incident_id)} className={`border-b border-slate-200 ${TONE[String(row.minedu_reason)] ?? 'bg-white'}`}>
-                    <td className="px-3 py-2 tabular-nums">{index + 1}</td>
+                  <tr key={String(row.incident_id)} className={`border-b border-slate-200 text-slate-900 ${TONE[String(row.minedu_reason)] ?? 'bg-white'}`}>
+                    <td className="px-3 py-2 text-slate-900 tabular-nums">{index + 1}</td>
                     {COLUMNS.map((column) => (
-                      <td key={column.key} className="max-w-xs px-3 py-2 align-top whitespace-pre-wrap">{row[column.key] ?? '—'}</td>
+                      <td key={column.key} className="max-w-xs px-3 py-2 align-top whitespace-pre-wrap text-slate-900">{row[column.key] ?? '—'}</td>
                     ))}
                   </tr>
                 ))}
