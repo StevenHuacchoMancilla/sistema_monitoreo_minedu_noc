@@ -226,7 +226,15 @@ export const endpoints = {
       lista_estado: string | null
       lista_estado_tone: string | null
       lista_estado_group: string | null
+      incluir_reporte?: boolean | null
+      en_informe?: boolean
     }>(`/incidents/${incidentId}/lista-estado`, { lista_estado }),
+  updateListaIncluir: (incidentId: number, incluir: boolean) =>
+    apiPut<{
+      incident_id: number
+      incluir_reporte: boolean | null
+      en_informe: boolean
+    }>(`/incidents/${incidentId}/lista-incluir`, { incluir }),
   updateListaDetalle: (incidentId: number, detalle: string | null) =>
     apiPut<{ incident_id: number; detalle: string | null }>(`/incidents/${incidentId}/lista-detalle`, {
       detalle,

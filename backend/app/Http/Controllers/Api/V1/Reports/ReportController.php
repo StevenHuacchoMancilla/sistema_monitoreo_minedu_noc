@@ -129,12 +129,26 @@ class ReportController extends Controller
             ? $incident->lista_llee_estado
             : null;
 
+        $inclusion = $this->listaDays->inclusionFor($incident);
+
         return response()->json([
             'incident_id' => $incident->id,
             'lista_estado' => $estado?->value,
             'lista_estado_tone' => $estado?->tone(),
             'lista_estado_group' => $estado?->group(),
+            'incluir_reporte' => $inclusion['incluir_reporte'],
+            'en_informe' => $inclusion['en_informe'],
         ]);
+    }
+
+    /** El operador elige si esta fila (que no es Averías) entra al informe final. */
+    public function updateListaIncluir(Request $request, Incident $incident): JsonResponse
+    {
+        $data = $request->validate([
+            'incluir' => ['required', 'boolean'],
+        ]);
+
+        return response()->json($this->listaDays->setIncluirReporte($incident, (bool) $data['incluir']));
     }
 
     /** DETALLE de LISTA DE LLEE: solo texto del operador (día de hoy). */

@@ -33,6 +33,10 @@ export type ReportRow = {
   lista_estado?: ListaLleeEstado | string | null
   lista_estado_tone?: string | null
   lista_estado_group?: string | null
+  /** null = sigue la regla automática. true/false = el operador lo fijó. */
+  incluir_reporte?: boolean | null
+  /** Si esta fila entra al informe final. */
+  en_informe?: boolean
   root_cause_code?: string | null
   root_cause?: string | null
   outage_at: string | null

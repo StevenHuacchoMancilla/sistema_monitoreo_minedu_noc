@@ -207,33 +207,116 @@ class ListaLleeDayService
     }
 
     /**
-     * Filas del informe final / Excel:
-     * - Sin Activo ni Restablecido.
-     * - Solo caídos en PRTG (✖), excepto Averías (incluye ✔ y ✖).
+     * Filas del informe final / Excel.
+     * Averías entra siempre. El resto sigue la regla automática (caído PRTG, sin Activo
+     * ni Restablecido) salvo que el operador marque o desmarque «incluir en el informe».
      */
     public function exportRowsForDate(?string $date = null): array
     {
         $date ??= $this->todayDate();
         $payload = $this->reportForDate($date, []);
-        $skip = [
-            ListaLleeEstado::Activo->value,
-            ListaLleeEstado::Restablecido->value,
-        ];
 
         return array_values(array_filter(
             $payload['rows'],
-            function (array $row) use ($skip): bool {
-                $estado = (string) ($row['lista_estado'] ?? '');
-                if ($estado === '' || in_array($estado, $skip, true)) {
-                    return false;
-                }
-                if ($estado === ListaLleeEstado::Averias->value) {
-                    return true;
-                }
-
-                return ($row['estado_prtg'] ?? '') !== '✔';
-            }
+            fn (array $row): bool => $this->rowEntersReport($row),
         ));
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    public function rowEntersReport(array $row): bool
+    {
+        $estado = (string) ($row['lista_estado'] ?? '');
+        if ($estado === ListaLleeEstado::Averias->value) {
+            return true;
+        }
+
+        if (array_key_exists('incluir_reporte', $row) && $row['incluir_reporte'] !== null) {
+            return (bool) $row['incluir_reporte'];
+        }
+
+        if ($estado === ''
+            || $estado === ListaLleeEstado::Activo->value
+            || $estado === ListaLleeEstado::Restablecido->value) {
+            return false;
+        }
+
+        return ($row['estado_prtg'] ?? '') !== '✔';
+    }
+
+    /**
+     * @return array{incluir_reporte: bool|null, en_informe: bool}
+     */
+    public function inclusionFor(Incident $incident): array
+    {
+        $estado = $incident->lista_llee_estado instanceof ListaLleeEstado
+            ? $incident->lista_llee_estado
+            : null;
+        $day = ListaLleeDay::query()->whereDate('report_date', $this->todayDate())->first();
+        $row = $day
+            ? ListaLleeDayRow::query()
+                ->where('lista_llee_day_id', $day->id)
+                ->where('incident_id', $incident->id)
+                ->first()
+            : null;
+        $mark = $row?->estado_prtg ?: ListaLleeEstadoResolver::prtgMark($incident);
+        $stored = $row?->incluir_reporte;
+
+        return [
+            'incluir_reporte' => $stored,
+            'en_informe' => $this->rowEntersReport([
+                'lista_estado' => $estado?->value ?? '',
+                'estado_prtg' => $mark,
+                'incluir_reporte' => $stored,
+            ]),
+        ];
+    }
+
+    /**
+     * Marca explícita del operador. Si coincide con la regla automática, se olvida
+     * para que un cambio de PRTG vuelva a decidir solo.
+     *
+     * @return array{incident_id: int, incluir_reporte: bool|null, en_informe: bool}
+     */
+    public function setIncluirReporte(Incident $incident, bool $include): array
+    {
+        $estado = $incident->lista_llee_estado instanceof ListaLleeEstado
+            ? $incident->lista_llee_estado
+            : null;
+        if ($estado === ListaLleeEstado::Averias) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'incluir' => 'Averías siempre entra al informe.',
+            ]);
+        }
+
+        $day = $this->ensureToday();
+        $row = ListaLleeDayRow::query()->firstOrNew([
+            'lista_llee_day_id' => $day->id,
+            'incident_id' => $incident->id,
+        ]);
+        if (! $row->exists) {
+            $this->fillRowFromIncident($row, $incident, $estado);
+        }
+
+        $mark = $row->estado_prtg ?: ListaLleeEstadoResolver::prtgMark($incident);
+        $auto = $this->rowEntersReport([
+            'lista_estado' => $estado?->value ?? '',
+            'estado_prtg' => $mark,
+            'incluir_reporte' => null,
+        ]);
+        $row->incluir_reporte = $include === $auto ? null : $include;
+        $row->save();
+
+        return [
+            'incident_id' => $incident->id,
+            'incluir_reporte' => $row->incluir_reporte,
+            'en_informe' => $this->rowEntersReport([
+                'lista_estado' => $estado?->value ?? '',
+                'estado_prtg' => $row->estado_prtg,
+                'incluir_reporte' => $row->incluir_reporte,
+            ]),
+        ];
     }
 
     /** Activo = caída normal / pendiente de cierre ya cerrada (PRTG arriba). */
@@ -658,6 +741,8 @@ class ListaLleeDayService
         $base['lista_estado'] = $estado?->value;
         $base['lista_estado_tone'] = $estado?->tone();
         $base['lista_estado_group'] = $estado?->group();
+        $base['incluir_reporte'] = $row->incluir_reporte;
+        $base['en_informe'] = $this->rowEntersReport($base);
         $dayDetalle = trim((string) ($row->detalle ?? ''));
         $base['detalle'] = $dayDetalle !== ''
             ? $dayDetalle

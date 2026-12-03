@@ -179,6 +179,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::post('/incidents/{incident}/attachments', [IncidentAttachmentController::class, 'store']);
             Route::delete('/incidents/{incident}/attachments/{attachment}', [IncidentAttachmentController::class, 'destroy']);
             Route::put('/incidents/{incident}/lista-estado', [ReportController::class, 'updateListaEstado']);
+            Route::put('/incidents/{incident}/lista-incluir', [ReportController::class, 'updateListaIncluir']);
             Route::put('/incidents/{incident}/lista-detalle', [ReportController::class, 'updateListaDetalle']);
         });
 

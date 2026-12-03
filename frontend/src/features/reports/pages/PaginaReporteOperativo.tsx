@@ -176,6 +176,7 @@ export function PaginaReporteOperativo() {
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(25)
   const [listaEstadoSavingId, setListaEstadoSavingId] = useState<number | null>(null)
+  const [incluirSavingId, setIncluirSavingId] = useState<number | null>(null)
   const [detalleSavingId, setDetalleSavingId] = useState<number | null>(null)
   const [detalleRow, setDetalleRow] = useState<ReportRow | null>(null)
 
@@ -262,11 +263,29 @@ export function PaginaReporteOperativo() {
           lista_estado: updated.lista_estado,
           lista_estado_tone: updated.lista_estado_tone,
           lista_estado_group: updated.lista_estado_group,
+          incluir_reporte: updated.incluir_reporte ?? null,
+          en_informe: updated.en_informe,
         },
         true,
       )
+      void client.invalidateQueries({ queryKey: ['reports', 'closing-preview'] })
     } finally {
       setListaEstadoSavingId(null)
+    }
+  }
+
+  const saveIncluir = async (incidentId: number, incluir: boolean) => {
+    if (!isToday) return
+    setIncluirSavingId(incidentId)
+    try {
+      const updated = await endpoints.updateListaIncluir(incidentId, incluir)
+      patchRow(incidentId, {
+        incluir_reporte: updated.incluir_reporte,
+        en_informe: updated.en_informe,
+      })
+      void client.invalidateQueries({ queryKey: ['reports', 'closing-preview'] })
+    } finally {
+      setIncluirSavingId(null)
     }
   }
 
@@ -287,7 +306,7 @@ export function PaginaReporteOperativo() {
         <EncabezadoPagina
           icon={<FileSpreadsheet className="h-5 w-5" />}
           title="Lista para reporte"
-          description="Lista de LLEE por día. ESTADO y DETALLE los completa el operador. El informe final solo lleva caídos PRTG (Averías sí incluye activos). Días anteriores = historial."
+          description="Lista de LLEE por día. Averías entra siempre al informe. En los demás estados, la casilla de la izquierda decide cuáles salen, aunque PRTG esté activo. Días anteriores = historial."
           breadcrumb={
             <p className="text-xs font-medium text-slate-500">
               NOC Loreto <span className="text-slate-300">/</span> Lista para reporte
@@ -564,6 +583,8 @@ export function PaginaReporteOperativo() {
                   editable={isToday}
                   onListaEstadoChange={isToday ? (id, value) => void saveListaEstado(id, value) : undefined}
                   listaEstadoSavingId={listaEstadoSavingId}
+                  onIncluirInforme={(id, value) => void saveIncluir(id, value)}
+                  incluirSavingId={incluirSavingId}
                   rowTone="lista"
                 />
 

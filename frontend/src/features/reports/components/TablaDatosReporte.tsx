@@ -17,6 +17,9 @@ type Props = {
   /** Si viene, la columna ESTADO es lista desplegable editable. */
   onListaEstadoChange?: (incidentId: number, value: ListaLleeEstado | null) => void
   listaEstadoSavingId?: number | null
+  /** Marca qué filas (salvo Averías) entran al informe final. */
+  onIncluirInforme?: (incidentId: number, incluir: boolean) => void
+  incluirSavingId?: number | null
   editable?: boolean
   dense?: boolean
   rowTone?: 'lista' | 'closing' | 'none'
@@ -45,6 +48,15 @@ function CellTruncate({ value, className = '' }: { value?: string | null; classN
   )
 }
 
+/** Averías siempre. El resto usa la marca del operador o, si no hay, la regla automática. */
+function filaEnInforme(row: ReportRow): boolean {
+  if (row.lista_estado === 'Averias') return true
+  if (typeof row.en_informe === 'boolean') return row.en_informe
+  if (row.incluir_reporte === true || row.incluir_reporte === false) return row.incluir_reporte
+  if (!row.lista_estado || row.lista_estado === 'Activo' || row.lista_estado === 'Restablecido') return false
+  return row.estado_prtg !== '✔'
+}
+
 /** Columnas LISTA DE LLEE: TSS → ZONA (sin PEXT/PINT). */
 function previewDetalle(value?: string | null, max = 72): string {
   const clean = (value ?? '').replace(/\s+/g, ' ').trim()
@@ -59,6 +71,8 @@ export function TablaDatosReporte({
   onVerDetalle,
   onListaEstadoChange,
   listaEstadoSavingId = null,
+  onIncluirInforme,
+  incluirSavingId = null,
   editable = false,
   dense = false,
   rowTone = 'lista',
@@ -73,6 +87,11 @@ export function TablaDatosReporte({
       <table className="w-full min-w-[1480px] border-collapse text-left text-slate-800 dark:text-slate-200">
         <thead className="sticky top-0 z-20 border-b border-slate-700 bg-slate-800 text-white dark:border-slate-700 dark:bg-slate-950">
           <tr>
+            {onIncluirInforme ? (
+              <th className={`${th} w-14 text-center`} title="Incluir en el informe final">
+                Informe
+              </th>
+            ) : null}
             <th className={`${th} w-16`}>TSS</th>
             <th className={`${th} w-28`}>CID</th>
             <th className={`${th} min-w-[200px]`}>Local educativo</th>
@@ -98,9 +117,37 @@ export function TablaDatosReporte({
                 ? 'bg-white dark:bg-slate-900'
                 : `${CLASSIFICATION_ROW_CLASS[toneKey] ?? CLASSIFICATION_ROW_CLASS.slate} ${ROW_DARK_CLASS[toneKey] ?? ROW_DARK_CLASS.slate}`
             const prtgUp = row.estado_prtg === '✔'
+            const esAveria = row.lista_estado === 'Averias'
+            const enInforme = filaEnInforme(row)
 
             return (
               <tr key={row.incident_id} className={`border-b border-slate-100 dark:border-slate-800 ${toneClass}`}>
+                {onIncluirInforme ? (
+                  <td className={`${td} text-center`}>
+                    {esAveria ? (
+                      <span
+                        className="inline-flex h-5 w-5 items-center justify-center text-[12px] font-bold text-emerald-600 dark:text-emerald-300"
+                        title="Averías siempre entra al informe"
+                      >
+                        ✓
+                      </span>
+                    ) : (
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-sky-600"
+                        checked={enInforme}
+                        disabled={!editable || incluirSavingId === row.incident_id}
+                        aria-label={`Incluir en el informe CID ${row.cid ?? row.incident_id}`}
+                        title={
+                          enInforme
+                            ? 'Sale en el informe. Desmarca para quitarla.'
+                            : 'No sale en el informe. Márcala para incluirla, aunque PRTG esté activo.'
+                        }
+                        onChange={(event) => onIncluirInforme(row.incident_id, event.target.checked)}
+                      />
+                    )}
+                  </td>
+                ) : null}
                 <td className={`${td} font-medium tabular-nums text-slate-500 dark:text-slate-400`}>
                   {row.n ?? '—'}
                 </td>
