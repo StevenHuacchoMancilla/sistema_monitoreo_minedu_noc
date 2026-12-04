@@ -58,7 +58,7 @@ const MINEDU_RESULT_OPTIONS: Array<{
     value: 'CAIDA_ENLACE',
     label: 'Caída de enlace',
     hint: 'Incidencia / para reporte (rojo)',
-    selected: 'border-red-500 bg-red-50 shadow-sm dark:border-red-500 dark:bg-red-950/40',
+    selected: 'border-noc-danger/50 bg-[color-mix(in_srgb,var(--color-noc-danger)_16%,var(--color-noc-bg))]',
     radio: 'text-red-600',
     dot: 'bg-red-500',
   },
@@ -66,7 +66,7 @@ const MINEDU_RESULT_OPTIONS: Array<{
     value: 'REQUERIMIENTO',
     label: 'Requerimiento',
     hint: 'Pedido o atención · apartado Requerimientos',
-    selected: 'border-violet-400 bg-violet-50 shadow-sm dark:border-violet-400 dark:bg-violet-950/35',
+    selected: 'border-[#A78BFA]/50 bg-[color-mix(in_srgb,#A78BFA_16%,var(--color-noc-bg))]',
     radio: 'text-violet-500',
     dot: 'bg-violet-500',
   },
@@ -74,7 +74,7 @@ const MINEDU_RESULT_OPTIONS: Array<{
     value: 'QUEJA',
     label: 'Queja',
     hint: 'Queja o reclamo del colegio',
-    selected: 'border-orange-400 bg-orange-50 shadow-sm dark:border-orange-400 dark:bg-orange-950/35',
+    selected: 'border-noc-warning/50 bg-[color-mix(in_srgb,var(--color-noc-warning)_16%,var(--color-noc-bg))]',
     radio: 'text-orange-500',
     dot: 'bg-orange-500',
   },
@@ -86,10 +86,9 @@ const CONTACT_DESCARTES_LABEL = 'Según descartes realizados'
 
 type ContactSelection = number | '' | typeof CONTACT_VIA_DESCARTES
 
-const panelClass =
-  'rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900'
+const panelClass = 'rounded-[8px] border border-noc-border bg-noc-surface p-4'
 const panelTitleClass =
-  'mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-slate-100'
+  'mb-3 inline-flex items-center gap-1.5 font-display text-[16px] font-semibold tracking-tight text-noc-text'
 const textareaClass = `${inputClassName} !h-auto min-h-20 resize-y py-2`
 
 function Panel({ title, icon, action, children }: { title: string; icon?: ReactNode; action?: ReactNode; children: ReactNode }) {
@@ -118,10 +117,10 @@ function KeyValue({
   truncate?: boolean
 }) {
   return (
-    <div className="min-w-0 bg-slate-50 px-3 py-2 dark:bg-slate-950">
-      <dt className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">{label}</dt>
+    <div className="min-w-0 bg-noc-surface-2 px-3 py-2.5">
+      <dt className="text-[10px] font-semibold tracking-[0.06em] text-noc-muted uppercase">{label}</dt>
       <dd
-        className={`mt-0.5 text-[13px] font-medium text-slate-900 dark:text-slate-100 ${
+        className={`mt-0.5 font-mono text-[13px] text-noc-text tabular-nums ${
           truncate ? 'truncate' : 'leading-tight'
         }`}
       >
@@ -490,28 +489,39 @@ export function ModalGestionIncidente({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 flex h-full w-full flex-col border-l border-slate-200 bg-slate-100 shadow-2xl sm:w-[min(1040px,94vw)] dark:border-slate-800 dark:bg-slate-950"
+        className="relative z-10 flex h-full w-full flex-col border-l border-noc-border bg-noc-bg sm:w-[min(1040px,94vw)]"
       >
-        <header className="shrink-0 border-b border-slate-200 bg-white px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900">
+        <header className="shrink-0 border-b border-noc-border bg-noc-nav px-5 py-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 id={titleId} className="truncate text-base font-bold text-slate-950 dark:text-slate-50">
-                {isBulk
-                  ? `Gestión masiva · ${bulkIds.length} caídas`
-                  : data?.ticket?.ticket_code
-                  ? data.ticket.ticket_code
-                  : [
-                      data?.colegio.cid ? `CID ${data.colegio.cid}` : null,
-                      data?.colegio.current_sequence != null ? `TSS ${data.colegio.current_sequence}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || `Caso #${incidentId}`}
-                {!isBulk && data?.colegio.local_educativo ? (
-                  <span className="font-medium text-slate-500 dark:text-slate-400"> · {data.colegio.local_educativo}</span>
-                ) : null}
-                {!isBulk && !data?.ticket?.ticket_code ? (
-                  <span className="ml-2 text-xs font-medium text-amber-700 dark:text-amber-300">· Sin ticket (se crea al gestionar)</span>
-                ) : null}
+              <h2 id={titleId} className="flex flex-wrap items-center gap-2 font-display text-[16px] font-semibold tracking-tight text-noc-text">
+                {isBulk ? (
+                  `Gestión masiva · ${bulkIds.length} caídas`
+                ) : (
+                  <>
+                    {data?.colegio.cid ? (
+                      <span className="rounded-[4px] border border-noc-border bg-noc-surface px-2 py-0.5 font-mono text-[12px] font-medium text-noc-text">
+                        CID {data.colegio.cid}
+                      </span>
+                    ) : null}
+                    {data?.colegio.current_sequence != null ? (
+                      <span className="rounded-[4px] border border-noc-border bg-noc-surface px-2 py-0.5 font-mono text-[12px] text-noc-muted">
+                        TSS {data.colegio.current_sequence}
+                      </span>
+                    ) : null}
+                    <span className="truncate">{data?.colegio.local_educativo || data?.ticket?.ticket_code || `Caso #${incidentId}`}</span>
+                    {!data?.ticket?.ticket_code ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-noc-warning/30 bg-[color-mix(in_srgb,var(--color-noc-warning)_16%,var(--color-noc-bg))] px-2.5 py-0.5 text-[11px] font-medium text-noc-warning">
+                        <span className="h-1.5 w-1.5 rounded-full bg-noc-warning" aria-hidden />
+                        Sin ticket (se crea al gestionar)
+                      </span>
+                    ) : (
+                      <span className="rounded-[4px] border border-noc-border bg-noc-surface px-2 py-0.5 font-mono text-[11px] text-noc-copper-2">
+                        {data.ticket.ticket_code}
+                      </span>
+                    )}
+                  </>
+                )}
               </h2>
               {isBulk ? (
                 <p className="mt-1 text-[13px] text-slate-600 dark:text-slate-300">
@@ -546,7 +556,7 @@ export function ModalGestionIncidente({
               ref={closeRef}
               label="Cerrar"
               onClick={onClose}
-              className="focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
+              className="rounded-[6px] border border-noc-border bg-noc-surface focus-visible:ring-2 focus-visible:ring-noc-copper focus-visible:outline-none"
             >
               <X className="h-4 w-4" aria-hidden />
             </BotonIcono>
@@ -564,7 +574,7 @@ export function ModalGestionIncidente({
           ) : null}
 
           {!isBulk ? (
-          <div role="tablist" aria-label="Secciones de la incidencia" className="mt-3 flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 dark:bg-slate-950">
+          <div role="tablist" aria-label="Secciones de la incidencia" className="mt-3 flex gap-1 overflow-x-auto border-b border-noc-border">
             {TABS.map((t) => (
               <button
                 key={t.key}
@@ -574,10 +584,10 @@ export function ModalGestionIncidente({
                 aria-selected={tab === t.key}
                 aria-controls={`${titleId}-panel`}
                 onClick={() => setTab(t.key)}
-                className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none ${
+                className={`shrink-0 border-b-2 px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-noc-copper focus-visible:outline-none ${
                   tab === t.key
-                    ? 'bg-white text-slate-950 shadow-sm dark:bg-slate-800 dark:text-white'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    ? 'rounded-t-[6px] border-noc-copper-2 bg-noc-copper/10 text-noc-copper-2'
+                    : 'border-transparent text-noc-muted hover:text-noc-text'
                 }`}
               >
                 {t.label}
@@ -687,16 +697,16 @@ export function ModalGestionIncidente({
                   guardar). Si PRTG se restablece y vuelve a caer, se mantiene la etiqueta salvo que cambies
                   este resultado.
                 </p>
-                <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Razón MINEDU (opcional)">
+                <div className="grid gap-2.5" role="radiogroup" aria-label="Razón MINEDU (opcional)">
                   {MINEDU_RESULT_OPTIONS.map((opt) => {
                     const on = mineduReason === opt.value
                     return (
                       <label
                         key={opt.value}
-                        className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500 ${
+                        className={`flex cursor-pointer items-start gap-3 rounded-[6px] border px-3 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-noc-copper ${
                           on
                             ? opt.selected
-                            : 'border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-900'
+                            : 'border-noc-border bg-noc-nav hover:border-noc-disabled'
                         }`}
                       >
                         <input
@@ -710,11 +720,11 @@ export function ModalGestionIncidente({
                           }}
                         />
                         <span className="min-w-0">
-                          <span className="flex items-center gap-2 text-[13px] font-bold tracking-wide text-slate-900 dark:text-slate-100">
+                          <span className="flex items-center gap-2 text-[14px] font-semibold text-noc-text">
                             <span className={`h-2 w-2 rounded-full ${opt.dot}`} aria-hidden />
                             {opt.label}
                           </span>
-                          <span className="mt-1 block text-[12px] leading-snug text-slate-600 dark:text-slate-400">{opt.hint}</span>
+                          <span className="mt-1 block text-[12px] leading-snug text-noc-muted">{opt.hint}</span>
                         </span>
                       </label>
                     )
@@ -904,9 +914,9 @@ export function ModalGestionIncidente({
           ) : null}
         </div>
 
-        <footer className="shrink-0 border-t border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <footer className="shrink-0 border-t border-noc-border bg-noc-nav px-5 py-3">
           {!readOnly && !isBulk ? (
-            <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950">
+            <div className="mb-3 rounded-[8px] border border-noc-border bg-noc-surface px-3 py-2.5">
               <label className="flex cursor-pointer items-start gap-2 text-[13px] text-slate-800 dark:text-slate-100">
                 <input
                   type="checkbox"
@@ -926,7 +936,7 @@ export function ModalGestionIncidente({
                   Fecha y hora de cierre
                   <input
                     type="datetime-local"
-                    className="mt-1 w-full max-w-xs rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[13px] text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                    className="mt-1 w-full max-w-xs rounded-[6px] border border-noc-border bg-noc-nav px-2.5 py-1.5 font-mono text-[12px] text-noc-text"
                     value={closeAtValue}
                     max={limaDateTimeLocal()}
                     disabled={closeTicket.isPending}
@@ -1140,9 +1150,9 @@ function liveClock(sla: NonNullable<IncidentDetail['sla']>, now: number) {
 
 function ClockMetric({ label, value, accent }: { label: string; value: string; accent?: string }) {
   return (
-    <div className="min-w-0 rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950/80">
-      <p className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">{label}</p>
-      <p className={`mt-0.5 truncate text-[13px] font-semibold tabular-nums ${accent ?? 'text-slate-900 dark:text-slate-100'}`}>
+    <div className="min-w-0 rounded-[6px] border border-noc-border bg-noc-surface px-3.5 py-2.5">
+      <p className="text-[10px] font-semibold tracking-[0.06em] text-noc-muted uppercase">{label}</p>
+      <p className={`mt-1 truncate font-mono text-[16px] font-medium tabular-nums ${accent ?? 'text-noc-text'}`}>
         {value}
       </p>
     </div>
@@ -1166,20 +1176,19 @@ function ClockStopBar({
 
   return (
     <section
-      className={`mt-3 overflow-hidden rounded-xl border ${
-        paused
-          ? 'border-amber-300/80 bg-amber-50/70 dark:border-amber-500/40 dark:bg-amber-950/25'
-          : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'
+      className={`mt-3 overflow-hidden rounded-[8px] border bg-noc-nav p-4 ${
+        paused ? 'border-noc-warning/40' : 'border-noc-border'
       }`}
     >
       <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-stretch sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-300">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-medium tracking-[0.06em] text-noc-text uppercase">
               <Timer className="h-3.5 w-3.5" aria-hidden />
               Parada de reloj
             </span>
-            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-noc-success/30 bg-[color-mix(in_srgb,var(--color-noc-success)_16%,var(--color-noc-bg))] px-2.5 py-0.5 text-[11px] font-medium text-noc-success">
+              <span className="h-1.5 w-1.5 rounded-full bg-noc-success" aria-hidden />
               Reloj corriendo
             </span>
             {paused ? (
@@ -1246,14 +1255,14 @@ function AmbitoValue({ ambito }: { ambito?: string | null }) {
   const value = (ambito ?? '').trim().toUpperCase()
   if (value.includes('URBAN')) {
     return (
-      <span className="inline-flex rounded-md bg-sky-50 px-2 py-0.5 text-[12px] font-semibold text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+      <span className="inline-flex rounded-[4px] border border-noc-info/30 bg-[color-mix(in_srgb,var(--color-noc-info)_16%,var(--color-noc-bg))] px-2 py-0.5 text-[12px] font-medium text-noc-info">
         Urbana
       </span>
     )
   }
   if (value.includes('RURAL')) {
     return (
-      <span className="inline-flex rounded-md bg-amber-50 px-2 py-0.5 text-[12px] font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+      <span className="inline-flex rounded-[4px] border border-noc-warning/30 bg-[color-mix(in_srgb,var(--color-noc-warning)_16%,var(--color-noc-bg))] px-2 py-0.5 text-[12px] font-medium text-noc-warning">
         Rural
       </span>
     )
@@ -1266,7 +1275,7 @@ function EnergyValue({ energy }: { energy?: string | null }) {
   if (value.includes('PANEL') || value.includes('SOLAR')) {
     return (
       <span
-        className="inline-flex rounded-md bg-yellow-50 px-2 py-0.5 text-[12px] font-semibold text-yellow-900 dark:bg-yellow-950/40 dark:text-yellow-200"
+        className="inline-flex rounded-[4px] border border-noc-warning/30 bg-[color-mix(in_srgb,var(--color-noc-warning)_16%,var(--color-noc-bg))] px-2 py-0.5 text-[12px] font-medium text-noc-warning"
         title={energy ?? 'Panel solar'}
       >
         Panel solar
@@ -1276,7 +1285,7 @@ function EnergyValue({ energy }: { energy?: string | null }) {
   if (value.includes('RED')) {
     return (
       <span
-        className="inline-flex rounded-md bg-emerald-50 px-2 py-0.5 text-[12px] font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+        className="inline-flex rounded-[4px] border border-noc-success/30 bg-[color-mix(in_srgb,var(--color-noc-success)_16%,var(--color-noc-bg))] px-2 py-0.5 text-[12px] font-medium text-noc-success"
         title={energy ?? 'Red pública'}
       >
         Red pública
@@ -1292,7 +1301,7 @@ function EnergyValue({ energy }: { energy?: string | null }) {
 function SummaryBand({ data }: { data: IncidentDetail }) {
   const reincidencia = data.antecedentes.reincidencia
   return (
-    <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-3 xl:grid-cols-[minmax(7.5rem,1.15fr)_minmax(7.5rem,1.15fr)_repeat(5,minmax(0,1fr))] dark:border-slate-800 dark:bg-slate-800">
+    <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-noc-border bg-noc-border sm:grid-cols-3 xl:grid-cols-[minmax(7.5rem,1.15fr)_minmax(7.5rem,1.15fr)_repeat(5,minmax(0,1fr))]">
       <KeyValue label="Caída" truncate={false}>
         <IsoDateTimeCell value={data.estado.fecha_caida} />
       </KeyValue>
@@ -1425,28 +1434,52 @@ function ContactsPanel({
       {contacts.length === 0 ? (
         <p className="text-[13px] text-slate-500 dark:text-slate-400">Sin contactos registrados.</p>
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-2">
           {contacts.map((c, idx) => {
             const selected = selectedId === c.id
             return (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect?.(c.id)}
-                  className={`w-full rounded-xl border px-3 py-2.5 text-left transition ${
-                    selected
-                      ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-500/20 dark:border-blue-400 dark:bg-blue-950/40'
-                      : 'border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-900'
-                  }`}
-                >
-                  <p className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-                    {idx + 1}. {c.nombre ?? '—'}
-                  </p>
-                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{c.cargo ?? 'Sin cargo'}</p>
-                  <p className={`mt-1 text-[13px] font-medium tabular-nums ${selected ? 'text-blue-700 dark:text-blue-300' : 'text-slate-700 dark:text-slate-200'}`}>
-                    {c.telefono ?? 'Sin teléfono'}
-                  </p>
+              <li
+                key={c.id}
+                className={`flex items-center justify-between gap-3 rounded-[6px] border p-3 ${
+                  selected ? 'border-noc-copper-2/40 bg-noc-copper/10' : 'border-noc-border bg-noc-nav'
+                }`}
+              >
+                <button type="button" onClick={() => onSelect?.(c.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-noc-border bg-noc-surface font-mono text-[12px] text-noc-copper-2">
+                    {idx + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14px] font-semibold text-noc-text">{c.nombre ?? '—'}</span>
+                    <span className="mt-0.5 flex items-center gap-2">
+                      <span className="rounded-[4px] border border-noc-border bg-noc-surface px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-noc-muted uppercase">
+                        {c.cargo ?? 'Sin cargo'}
+                      </span>
+                      <span className="font-mono text-[12px] text-noc-copper-2 tabular-nums">{c.telefono ?? 'Sin teléfono'}</span>
+                    </span>
+                  </span>
                 </button>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="rounded-[6px] border border-noc-border bg-noc-surface px-2.5 py-1.5 text-[12px] text-noc-muted hover:text-noc-text"
+                    onClick={() => {
+                      if (c.telefono) void navigator.clipboard.writeText(c.telefono)
+                    }}
+                  >
+                    Copiar
+                  </button>
+                  <button
+                    type="button"
+                    className={`rounded-[6px] px-2.5 py-1.5 text-[12px] font-medium ${
+                      selected
+                        ? 'bg-noc-copper text-white'
+                        : 'border border-noc-border bg-noc-surface text-noc-text hover:border-noc-disabled'
+                    }`}
+                    onClick={() => onSelect?.(c.id)}
+                  >
+                    Seleccionar
+                  </button>
+                </span>
               </li>
             )
           })}

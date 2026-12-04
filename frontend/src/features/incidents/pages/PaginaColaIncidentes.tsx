@@ -179,18 +179,18 @@ const META: Record<
 
 const queueTd = `${tdClassName} !align-top`
 const idTd =
-  'whitespace-nowrap px-2.5 py-2 !align-top text-[13px] leading-snug text-slate-700 dark:text-slate-300'
+  'whitespace-nowrap px-2.5 py-2 !align-top font-mono text-[13px] leading-snug text-noc-copper-2 tabular-nums'
 const actionTd =
-  'sticky right-0 z-10 overflow-hidden bg-white px-2 py-2 !align-top text-right shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.12)] group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60'
+  'sticky right-0 z-10 overflow-hidden bg-noc-surface px-2 py-2 !align-top text-right'
 
 const gravesTh =
   'px-3 py-2.5 text-left text-[10.5px] font-semibold tracking-[0.08em] whitespace-nowrap text-slate-500 uppercase dark:text-slate-400'
 const gravesTd =
   'min-w-0 px-3 py-3 align-top text-[13px] leading-snug text-slate-700 dark:text-slate-300'
 const gravesIdTd =
-  'whitespace-nowrap px-3 py-3 align-top text-[13px] leading-snug text-slate-700 dark:text-slate-300'
+  'whitespace-nowrap px-3 py-3 align-top font-mono text-[13px] leading-snug text-noc-copper-2 tabular-nums'
 const gravesActionTd =
-  'sticky right-0 z-10 overflow-hidden bg-white/95 px-3 py-3 align-top text-right shadow-[-10px_0_12px_-10px_rgba(15,23,42,0.14)] backdrop-blur group-hover:bg-blue-50/70 dark:bg-slate-900/95 dark:group-hover:bg-slate-800/80'
+  'sticky right-0 z-10 overflow-hidden bg-noc-surface px-3 py-3 align-top text-right'
 
 export function PaginaColaIncidentes({ kind }: { kind: QueueKind }) {
   const meta = META[kind]

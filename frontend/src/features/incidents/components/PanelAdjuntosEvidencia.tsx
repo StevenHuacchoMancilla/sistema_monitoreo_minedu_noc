@@ -263,10 +263,10 @@ export function PanelAdjuntosEvidencia({
           type="button"
           disabled={upload.isPending}
           onClick={() => inputRef.current?.click()}
-          className={`mb-3 flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-6 text-center transition-colors ${
+          className={`mb-3 flex w-full flex-col items-center justify-center gap-2 rounded-[8px] border border-dashed px-3 py-6 text-center transition-colors ${
             dragOver
-              ? 'border-sky-500 bg-sky-50 text-sky-800 dark:border-sky-400 dark:bg-sky-950/40 dark:text-sky-200'
-              : 'border-slate-300 bg-slate-50/70 text-slate-500 hover:border-slate-400 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-950/40 dark:hover:border-slate-500'
+              ? 'border-noc-copper-2 bg-noc-copper/10 text-noc-copper-2'
+              : 'border-noc-disabled bg-noc-nav text-noc-muted hover:border-noc-copper-2'
           } disabled:cursor-not-allowed disabled:opacity-60`}
         >
           <Upload className="h-5 w-5" aria-hidden />

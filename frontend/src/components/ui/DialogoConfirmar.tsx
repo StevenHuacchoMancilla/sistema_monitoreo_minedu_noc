@@ -60,7 +60,7 @@ export function DialogoConfirmar({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 w-full max-w-md overflow-hidden rounded-md border border-noc-border bg-noc-surface"
+        className="relative z-10 w-full max-w-md overflow-hidden rounded-[12px] border border-noc-border bg-noc-surface"
       >
         <div className="flex gap-3 px-5 pt-5 pb-4">
           <span

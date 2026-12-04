@@ -11,7 +11,7 @@ export function Tarjeta({
 }) {
   void tone
   return (
-    <div className={`noc-card rounded-xl border border-noc-border p-4 md:p-5 ${className}`}>
+    <div className={`noc-card rounded-[8px] border border-noc-border p-4 md:p-5 ${className}`}>
       {children}
     </div>
   )
@@ -32,7 +32,7 @@ export function SectionCard({
 
   return (
     <section
-      className={`noc-card relative min-w-0 overflow-hidden rounded-xl border border-noc-border p-4 before:absolute before:inset-x-0 before:top-0 before:h-px md:p-5 ${bar}`}
+      className={`noc-card relative min-w-0 overflow-hidden rounded-[8px] border border-noc-border p-4 before:absolute before:inset-x-0 before:top-0 before:h-px md:p-5 ${bar}`}
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold tracking-tight text-noc-text">{title}</h2>

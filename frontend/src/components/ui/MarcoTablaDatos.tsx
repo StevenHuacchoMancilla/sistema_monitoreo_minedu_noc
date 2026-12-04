@@ -14,7 +14,7 @@ export function DataTableContainer({
 }) {
   return (
     <div
-      className={`min-w-0 w-full overflow-hidden rounded-xl border border-noc-border bg-noc-surface shadow-[inset_0_1px_0_rgb(169_212_255/0.05)] ${className}`}
+      className={`min-w-0 w-full overflow-hidden rounded-[8px] border border-noc-border bg-noc-surface ${className}`}
     >
       <div className="w-full max-w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]">
         {children}
@@ -47,7 +47,7 @@ export const tdDateClassName =
 export const trClassName =
   'noc-row border-b border-noc-line bg-transparent transition-colors last:border-0'
 
-export const idClassName = 'font-mono text-[12px] tracking-tight text-noc-text tabular-nums'
+export const idClassName = 'font-mono text-[13px] tracking-tight text-noc-copper-2 tabular-nums'
 
 export function Truncate({
   children,

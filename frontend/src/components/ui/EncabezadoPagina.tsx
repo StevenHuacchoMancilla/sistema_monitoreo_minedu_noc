@@ -31,7 +31,7 @@ export function EncabezadoPagina({
           ) : null}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight text-noc-text">
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-noc-text">
                 {title}
               </h1>
               {badges}

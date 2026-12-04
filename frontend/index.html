@@ -6,20 +6,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <title>NOC Loreto · Monitoreo LLEE</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Red+Hat+Mono:wght@400;500;600&family=Wix+Madefor+Display:wght@500;600;700&display=swap" rel="stylesheet" />
     <script>
       ;(function () {
         try {
           var stored = localStorage.getItem('noc.theme')
           var darkById = {
-            medianoche: true,
-            claro: false,
-            oceano: true,
             grafito: true,
+            obsidiana: true,
+            medianoche: true,
+            cobalto: true,
+            oceano: true,
             pino: true,
+            titanio: true,
+            indigo: true,
             contraste: true,
+            claro: false,
           }
-          var id = 'medianoche'
-          if (stored === 'dark' || stored === 'system') id = 'medianoche'
+          var id = 'grafito'
+          if (stored === 'dark' || stored === 'system') id = 'grafito'
           else if (stored === 'light') id = 'claro'
           else if (Object.prototype.hasOwnProperty.call(darkById, stored)) id = stored
           var dark = darkById[id]

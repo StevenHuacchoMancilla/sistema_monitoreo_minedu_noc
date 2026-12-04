@@ -23,12 +23,23 @@ export function SelectorTemas() {
               }`}
             >
               <span
-                className="h-4 w-4 shrink-0 rounded-[4px] border border-white/20"
-                style={{ background: `linear-gradient(135deg, ${item.paper} 50%, ${item.swatch} 50%)` }}
+                className="grid h-7 w-9 shrink-0 grid-cols-2 overflow-hidden rounded-[4px] border border-noc-border"
                 aria-hidden
-              />
+              >
+                <span style={{ background: item.paper }} />
+                <span style={{ background: item.swatch }} />
+                <span style={{ background: item.accent }} />
+                <span style={{ background: item.paper }} />
+              </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] leading-tight font-medium">{item.label}</span>
+                <span className="block text-[13px] leading-tight font-medium">
+                  {item.label}
+                  {item.principal ? (
+                    <span className="ml-1.5 rounded-[4px] bg-noc-copper px-1.5 py-px text-[10px] font-semibold text-white">
+                      Principal
+                    </span>
+                  ) : null}
+                </span>
                 <span className="block text-[10px] text-noc-faint">{item.hint}</span>
               </span>
               {active ? <Check className="h-3.5 w-3.5 shrink-0 text-noc-copper" aria-hidden /> : null}

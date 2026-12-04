@@ -99,21 +99,27 @@ const NAV: NavItem[] = [
 ]
 
 const toneClass: Record<NonNullable<NavItem['tone']>, string> = {
-  danger: 'text-noc-danger',
-  warn: 'text-noc-warning',
-  info: 'text-noc-info',
-  muted: 'text-noc-faint',
-  success: 'text-noc-success',
+  danger:
+    'rounded-full bg-[color-mix(in_srgb,var(--color-noc-danger)_18%,var(--color-noc-bg))] px-1.5 py-0.5 font-mono text-[11px] text-noc-danger',
+  warn:
+    'rounded-full bg-[color-mix(in_srgb,var(--color-noc-warning)_18%,var(--color-noc-bg))] px-1.5 py-0.5 font-mono text-[11px] text-noc-warning',
+  info:
+    'rounded-full bg-[color-mix(in_srgb,var(--color-noc-info)_18%,var(--color-noc-bg))] px-1.5 py-0.5 font-mono text-[11px] text-noc-info',
+  muted: 'rounded-full bg-noc-interactive px-1.5 py-0.5 font-mono text-[11px] text-noc-muted',
+  success:
+    'rounded-full bg-[color-mix(in_srgb,var(--color-noc-success)_18%,var(--color-noc-bg))] px-1.5 py-0.5 font-mono text-[11px] text-noc-success',
 }
 
 function MarcaNoc() {
   return (
-    <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0" aria-hidden>
-      <rect x="1" y="1" width="8" height="8" rx="1.2" fill="#2997FF" />
-      <rect x="11" y="1" width="8" height="8" rx="1.2" fill="none" stroke="#7E8DA3" strokeWidth="1.15" />
-      <rect x="1" y="11" width="8" height="8" rx="1.2" fill="none" stroke="#7E8DA3" strokeWidth="1.15" />
-      <rect x="11" y="11" width="8" height="8" rx="1.2" fill="#22334F" />
-    </svg>
+    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-noc-copper text-white">
+      <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden>
+        <rect x="1" y="1" width="8" height="8" rx="1.2" fill="currentColor" />
+        <rect x="11" y="1" width="8" height="8" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.15" />
+        <rect x="1" y="11" width="8" height="8" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.15" />
+        <rect x="11" y="11" width="8" height="8" rx="1.2" fill="currentColor" opacity="0.55" />
+      </svg>
+    </span>
   )
 }
 
@@ -159,12 +165,12 @@ export function BarraLateral({
 
   return (
     <aside className="flex h-full flex-col border-r border-noc-border-2 bg-noc-nav text-noc-muted">
-      <div className={`flex h-16 items-center gap-3 border-b border-noc-border-2 ${isCollapsed ? 'justify-center px-2' : 'px-4'}`}>
+      <div className={`flex h-[52px] items-center gap-3 border-b border-noc-border ${isCollapsed ? 'justify-center px-2' : 'px-4'}`}>
         <MarcaNoc />
         {!isCollapsed ? (
           <div className="min-w-0">
-            <p className="truncate text-[12px] font-semibold tracking-[0.16em] text-noc-text uppercase">NOC Loreto</p>
-            <p className="truncate text-[11px] text-noc-faint">Operaciones · Loreto</p>
+            <p className="truncate font-display text-[14px] font-semibold tracking-tight text-noc-text">NOC LORETO</p>
+            <p className="truncate font-mono text-[10px] tracking-wide text-noc-copper-2 uppercase">v2 · Monitoreo</p>
           </div>
         ) : null}
       </div>
@@ -211,23 +217,26 @@ export function BarraLateral({
                           title={item.label}
                           className={({ isActive }) =>
                             [
-                              'group flex items-center gap-2 rounded-md text-[13px] transition duration-150',
-                              isCollapsed ? 'justify-center px-2 py-2' : 'px-2 py-1.5',
+                              'group relative flex items-center gap-2 rounded-[6px] text-[13px] transition duration-100',
+                              isCollapsed ? 'justify-center px-2 py-2' : 'px-2.5 py-1.5',
                               isActive
-                                ? 'bg-noc-interactive font-medium text-noc-text shadow-[inset_0_0_0_1px_rgb(41_151_255/0.35)]'
+                                ? 'border border-noc-copper-2/25 bg-noc-copper/15 font-medium text-noc-copper-2'
                                 : 'text-noc-muted hover:bg-noc-surface hover:text-noc-text',
                             ].join(' ')
                           }
                         >
                           {({ isActive }) => (
                             <>
-                          <item.icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-noc-copper' : ''}`} aria-hidden />
+                          {isActive && !isCollapsed ? (
+                            <span className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-noc-copper-2" aria-hidden />
+                          ) : null}
+                          <item.icon className="h-4 w-4 shrink-0" aria-hidden />
                           {!isCollapsed ? (
                             <>
                               <span className="min-w-0 flex-1 truncate">{item.label}</span>
                               {badge !== null && badge > 0 ? (
                                 <span
-                                  className={`min-w-[1.25rem] text-right text-[11px] font-medium tabular-nums ${
+                                  className={`min-w-[1.25rem] text-center tabular-nums ${
                                     item.tone ? toneClass[item.tone] : toneClass.muted
                                   }`}
                                 >

@@ -1,27 +1,39 @@
+const pill = {
+  success:
+    'rounded-full border border-noc-success/30 bg-[color-mix(in_srgb,var(--color-noc-success)_16%,var(--color-noc-bg))] text-noc-success',
+  warning:
+    'rounded-full border border-noc-warning/30 bg-[color-mix(in_srgb,var(--color-noc-warning)_16%,var(--color-noc-bg))] text-noc-warning',
+  danger:
+    'rounded-full border border-noc-danger/30 bg-[color-mix(in_srgb,var(--color-noc-danger)_16%,var(--color-noc-bg))] text-noc-danger',
+  info:
+    'rounded-full border border-noc-info/30 bg-[color-mix(in_srgb,var(--color-noc-info)_16%,var(--color-noc-bg))] text-noc-info',
+  neutral: 'rounded-full border border-noc-border bg-noc-surface-2 text-noc-muted',
+} as const
+
 const tones: Record<string, string> = {
-  OPERATIVO: 'text-noc-success',
-  CAIDO: 'text-noc-danger',
-  PARCIAL: 'text-noc-warning',
-  PAUSADO: 'text-noc-faint',
-  SIN_DATOS: 'text-noc-faint',
-  DESCONOCIDO: 'text-noc-faint',
-  VINCULADO: 'text-noc-info',
-  OFFLINE: 'text-noc-danger',
-  UNKNOWN: 'text-noc-faint',
-  MATCHED: 'text-noc-success',
-  PENDIENTE_CONTACTO: 'text-noc-warning',
-  EN_GESTION: 'text-noc-info',
-  EN_DESCARTE: 'text-noc-warning',
-  EN_ESPERA: 'text-noc-info',
-  ESCALADO: 'text-noc-warning',
-  TECNICO_EN_CAMPO: 'text-noc-info',
-  PENDIENTE_CIERRE: 'text-noc-warning',
-  RECUPERADO: 'text-noc-success',
-  RECUPERADA: 'text-noc-success',
-  CERRADO: 'text-noc-faint',
-  ACTIVA: 'text-noc-danger',
-  REINCIDENTE: 'text-noc-warning',
-  EN_INCIDENCIA: 'text-noc-danger',
+  OPERATIVO: pill.success,
+  CAIDO: pill.danger,
+  PARCIAL: pill.warning,
+  PAUSADO: pill.neutral,
+  SIN_DATOS: pill.neutral,
+  DESCONOCIDO: pill.neutral,
+  VINCULADO: pill.info,
+  OFFLINE: pill.danger,
+  UNKNOWN: pill.neutral,
+  MATCHED: pill.success,
+  PENDIENTE_CONTACTO: pill.warning,
+  EN_GESTION: pill.info,
+  EN_DESCARTE: pill.warning,
+  EN_ESPERA: pill.info,
+  ESCALADO: pill.warning,
+  TECNICO_EN_CAMPO: pill.info,
+  PENDIENTE_CIERRE: pill.warning,
+  RECUPERADO: pill.success,
+  RECUPERADA: pill.success,
+  CERRADO: pill.neutral,
+  ACTIVA: pill.danger,
+  REINCIDENTE: pill.warning,
+  EN_INCIDENCIA: pill.danger,
 }
 
 export const FOLLOWUP_LABELS: Record<string, string> = {
@@ -49,7 +61,7 @@ export function Insignia({ value, label }: { value?: string | null; label?: stri
   const key = (value ?? 'UNKNOWN').toUpperCase()
   const cls = tones[key] ?? 'text-noc-muted'
   return (
-    <span className={`inline-flex max-w-full items-center gap-1.5 truncate text-[12px] font-medium whitespace-nowrap ${cls}`}>
+    <span className={`inline-flex max-w-full items-center gap-1.5 truncate px-2.5 py-0.5 text-[12px] font-medium whitespace-nowrap ${cls}`}>
       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden />
       {label ?? FOLLOWUP_LABELS[key] ?? PRTG_STATUS_LABELS[key] ?? value ?? '—'}
     </span>

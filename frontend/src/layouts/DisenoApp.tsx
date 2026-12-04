@@ -98,7 +98,7 @@ export function DisenoApp({
     <SidebarContext.Provider value={ctx}>
       <div className="flex h-dvh overflow-hidden bg-noc-bg text-noc-text">
         <div className="flex h-full min-w-0 w-full">
-          <div className={`hidden h-full shrink-0 transition-[width] duration-200 ease-out md:block ${collapsed ? 'w-[4.25rem]' : 'w-60'}`}>
+          <div className={`hidden h-full shrink-0 transition-[width] duration-100 ease-out md:block ${collapsed ? 'w-16' : 'w-[248px]'}`}>
             <BarraLateral />
           </div>
 
@@ -110,15 +110,16 @@ export function DisenoApp({
                 aria-label="Cerrar menú"
                 onClick={() => setMobileOpen(false)}
               />
-              <div className="relative z-50 h-full w-60 border-r border-noc-border">
+              <div className="relative z-50 h-full w-[248px] border-r border-noc-border">
                 <BarraLateral onNavigate={() => setMobileOpen(false)} forceExpanded />
               </div>
             </div>
           ) : null}
 
           <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
-            <div className="z-20 flex h-16 shrink-0 items-center gap-3 border-b border-noc-border-2 bg-noc-nav px-3 sm:px-4 md:px-5">
+            <div className="relative z-40 flex h-[52px] shrink-0 items-center gap-3 border-b border-noc-border bg-noc-nav px-3 sm:px-4 md:px-6">
               <BotonIcono
+                className="border border-noc-border bg-noc-surface"
                 label={collapsed ? 'Expandir menú' : 'Colapsar menú'}
                 onClick={() => {
                   if (window.matchMedia('(min-width: 768px)').matches) {
@@ -160,14 +161,14 @@ export function DisenoApp({
               </div>
             </div>
 
-            <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 md:p-5 lg:p-6">
+            <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6 sm:py-4">
               <div className="mx-auto min-w-0 w-full max-w-[100%]">
               {!bare && title ? (
                 <header className="mb-5 border-b border-noc-line pb-4">
                   {subtitle ? (
                     <p className="text-[11px] font-medium tracking-[0.14em] text-noc-faint uppercase">{subtitle}</p>
                   ) : null}
-                  <h1 className="text-xl font-semibold tracking-tight text-noc-text">{title}</h1>
+                  <h1 className="font-display text-2xl font-semibold tracking-tight text-noc-text">{title}</h1>
                   {lastUpdated ? (
                     <p className="mt-1 font-mono text-[11px] text-noc-faint tabular-nums">
                       Última actualización {lastUpdated}

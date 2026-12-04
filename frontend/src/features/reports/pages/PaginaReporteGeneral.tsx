@@ -272,9 +272,9 @@ export function PaginaReporteGeneral() {
           title="Seguimiento de caídas"
           description="Vista ticketera: ticket, MINEDU, causa y comentarios de gestión con fecha/hora."
           breadcrumb={
-            <p className="text-xs font-medium text-slate-500">
-              NOC Loreto <span className="text-slate-300">/</span> Reportes{' '}
-              <span className="text-slate-300">/</span> General
+            <p className="text-xs font-medium text-noc-muted">
+              NOC Loreto <span className="text-noc-disabled">/</span> Reportes{' '}
+              <span className="text-noc-disabled">/</span> General
             </p>
           }
           actions={
@@ -327,11 +327,11 @@ export function PaginaReporteGeneral() {
             icon={<MessageSquareText className="h-4 w-4" aria-hidden />}
           />
         </div>
-        <p className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-[12px] leading-snug text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+        <p className="rounded-[8px] border border-noc-border bg-noc-surface px-3.5 py-2.5 text-[12px] leading-snug text-noc-muted">
           El total filtrado cuenta todos los registros del periodo/filtros (incluye sin ticket TGS). Con{' '}
-          <span className="font-medium text-slate-700 dark:text-slate-200">Cerrados</span>, la fecha es el día en que
+          <span className="font-medium text-noc-text">Cerrados</span>, la fecha es el día en que
           se cerró el ticket: una caída de ayer cerrada hoy entra en Hoy. No es lo mismo que{' '}
-          <span className="font-medium text-slate-700 dark:text-slate-200">Histórico de tickets</span>, que cuadrea
+          <span className="font-medium text-noc-text">Histórico de tickets</span>, que cuadrea
           incidencias de la ticketera del día y puede dar otro número.
         </p>
 
@@ -358,10 +358,10 @@ export function PaginaReporteGeneral() {
                   key={opt.key}
                   type="button"
                   onClick={() => setPeriod(opt.key)}
-                  className={`rounded-lg px-2.5 py-1.5 text-[12px] font-semibold transition ${
+                  className={`rounded-[6px] px-2.5 py-1.5 text-[12px] font-medium transition ${
                     period === opt.key
-                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800'
+                      ? 'bg-noc-copper text-white'
+                      : 'border border-noc-border bg-noc-nav text-noc-muted hover:text-noc-text'
                   }`}
                 >
                   {opt.label}
@@ -398,7 +398,7 @@ export function PaginaReporteGeneral() {
           />
 
           <FormField label="Razón MINEDU (multi)" className="sm:col-span-2 xl:col-span-2">
-            <div className="flex flex-wrap gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-950">
+            <div className="flex flex-wrap gap-1.5 rounded-[8px] border border-noc-border bg-noc-nav p-2">
               {GENERAL_MINEDU_OPTIONS.map((opt) => {
                 const on = mineduSelected.includes(opt.value)
                 return (
@@ -406,10 +406,10 @@ export function PaginaReporteGeneral() {
                     key={opt.value}
                     type="button"
                     onClick={() => toggleMinedu(opt.value)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                    className={`rounded-[6px] px-2.5 py-1 text-[11px] font-medium transition ${
                       on
-                        ? 'bg-[#1576E0] text-white'
-                        : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'
+                        ? 'bg-noc-copper text-white'
+                        : 'border border-noc-border bg-noc-surface text-noc-muted hover:text-noc-text'
                     }`}
                   >
                     {opt.label}
@@ -419,7 +419,7 @@ export function PaginaReporteGeneral() {
               {mineduSelected.length > 0 ? (
                 <button
                   type="button"
-                  className="rounded-md px-2 py-1 text-[11px] font-medium text-slate-500 underline"
+                  className="rounded-[6px] px-2 py-1 text-[11px] font-medium text-noc-muted underline"
                   onClick={() => setMineduSelected([])}
                 >
                   Todas
@@ -486,7 +486,7 @@ export function PaginaReporteGeneral() {
               cerradoPor ? (
                 <button
                   type="button"
-                  className="text-[11px] font-semibold text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+                  className="text-[11px] font-medium text-noc-copper-2 underline-offset-2 hover:underline"
                   onClick={() => selectCloser('')}
                 >
                   Quitar operador
@@ -507,7 +507,7 @@ export function PaginaReporteGeneral() {
                   />
                 ))}
               </div>
-              <p className="px-1 pt-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+              <p className="px-1 pt-1 text-[11px] leading-snug text-noc-muted">
                 Solo el operador que cerró el ticket (columna NOC DE CIERRE). Al elegir uno, el estado pasa a cerrados
                 porque un ticket abierto todavía no tiene cierre.
               </p>
@@ -527,15 +527,15 @@ export function PaginaReporteGeneral() {
         ) : null}
 
         {report.data ? (
-          <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <section className="overflow-hidden rounded-[8px] border border-noc-border bg-noc-surface">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-noc-line bg-noc-surface-2 px-4 py-3">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
+                <div className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] bg-noc-copper text-white">
                   <Ticket className="h-4 w-4" aria-hidden />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Ticketera operativa</p>
-                  <p className="text-[12px] text-slate-500">
+                  <p className="font-display text-[16px] font-semibold tracking-tight text-noc-text">Ticketera operativa</p>
+                  <p className="text-[12px] text-noc-muted">
                     {meta?.period_label} · {(meta?.total ?? 0).toLocaleString('es-PE')} registro(s) · página{' '}
                     {meta?.page ?? page}/{lastPage}
                   </p>
@@ -639,7 +639,7 @@ function CloserChip({
       className={[
         'inline-flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1.5 text-[12px] font-semibold transition',
         active
-          ? 'border-[#1c1915] bg-[#1c1915] text-[#f3efe8] dark:border-[#efeae2] dark:bg-[#efeae2] dark:text-[#1c1915]'
+          ? 'border-noc-copper bg-noc-copper text-white'
           : 'border-noc-border bg-noc-surface text-noc-muted hover:border-noc-copper hover:text-noc-text',
       ].join(' ')}
     >
@@ -647,7 +647,7 @@ function CloserChip({
         <span
           className={[
             'inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold',
-            active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-200',
+            active ? 'bg-white/20 text-white' : 'bg-noc-raised text-noc-muted',
           ].join(' ')}
         >
           {initials}
@@ -680,7 +680,7 @@ function StatCard({
     emerald: 'bg-noc-success',
   }[tone]
   return (
-    <div className="bg-noc-surface px-4 py-3.5">
+    <div className="rounded-[8px] border border-noc-border bg-noc-surface px-4 py-3.5">
       <div className="flex items-start justify-between gap-3">
         <p className="text-[11px] font-medium tracking-[0.14em] text-noc-faint uppercase">{label}</p>
         <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-noc-raised text-noc-faint">{icon}</span>
@@ -689,7 +689,7 @@ function StatCard({
         <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden />
         {value}
       </p>
-      {hint ? <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-[12px] text-noc-muted">{hint}</p> : null}
     </div>
   )
 }
@@ -697,21 +697,21 @@ function StatCard({
 function StatusPill({ value }: { value: string }) {
   if (value === 'ABIERTO') {
     return (
-      <span className="inline-flex rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
+      <span className="inline-flex rounded-full border border-noc-warning/30 bg-[color-mix(in_srgb,var(--color-noc-warning)_16%,var(--color-noc-bg))] px-2 py-0.5 text-[10px] font-semibold text-noc-warning">
         ABIERTO
       </span>
     )
   }
   if (value === 'CERRADO') {
     return (
-      <span className="inline-flex rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200">
+      <span className="inline-flex rounded-full border border-noc-success/30 bg-[color-mix(in_srgb,var(--color-noc-success)_16%,var(--color-noc-bg))] px-2 py-0.5 text-[10px] font-semibold text-noc-success">
         CERRADO
       </span>
     )
   }
   if (value === 'SIN TICKET') {
     return (
-      <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+      <span className="inline-flex rounded-full border border-noc-border bg-noc-surface-2 px-2 py-0.5 text-[10px] font-semibold text-noc-muted">
         SIN TICKET
       </span>
     )
@@ -733,13 +733,13 @@ function GeneralReportTable({
   onVerDetalleEvento: (row: GeneralReportRow) => void
 }) {
   const th =
-    'whitespace-nowrap px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300'
-  const td = 'px-3 py-2.5 align-middle text-[12px] text-slate-800 dark:text-slate-200'
+    'whitespace-nowrap px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-noc-muted'
+  const td = 'px-3 py-2.5 align-middle text-[12px] text-noc-text'
 
   return (
     <DataTableContainer>
       <table className="w-full min-w-[2200px] border-collapse text-left">
-        <thead className="sticky top-0 z-20 border-b border-slate-700/80 bg-slate-900">
+        <thead className="sticky top-0 z-20 border-b border-noc-border bg-noc-surface-2">
           <tr>
             {columns.map((col) => (
               <th key={col.key} className={th}>
@@ -747,7 +747,7 @@ function GeneralReportTable({
               </th>
             ))}
             <th
-              className={`${th} sticky right-0 z-30 bg-slate-900 text-right shadow-[-10px_0_12px_-10px_rgba(0,0,0,0.5)]`}
+              className={`${th} sticky right-0 z-30 bg-noc-surface-2 text-right`}
             >
               Acciones
             </th>
@@ -758,10 +758,10 @@ function GeneralReportTable({
             <tr
               key={row.incident_id}
               className={[
-                'border-b border-slate-100/90 transition-colors dark:border-slate-800/90',
-                idx % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/70 dark:bg-slate-900/40',
+                'border-b border-noc-line transition-colors',
+                idx % 2 === 0 ? 'bg-noc-surface' : 'bg-noc-bg',
                 row.activa ? '' : 'opacity-90',
-                'hover:bg-sky-50/60 dark:hover:bg-slate-800/80',
+                'hover:bg-[color-mix(in_srgb,var(--color-noc-copper-2)_10%,var(--color-noc-surface))]',
               ].join(' ')}
             >
               {columns.map((col) => {
@@ -779,7 +779,7 @@ function GeneralReportTable({
                 if (col.key === 'ticket' && value !== 'SIN TICKET') {
                   return (
                     <td key={`${row.incident_id}-${col.key}`} className={`${td} font-mono text-[11px] font-semibold`}>
-                      <span className="inline-flex max-w-[12rem] truncate rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-800 dark:bg-slate-800 dark:text-slate-100">
+                      <span className="inline-flex max-w-[12rem] truncate rounded-[4px] border border-noc-border bg-noc-surface-2 px-1.5 py-0.5 font-mono text-noc-copper-2">
                         {value}
                       </span>
                     </td>
@@ -798,8 +798,8 @@ function GeneralReportTable({
                           className={[
                             'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold',
                             match
-                              ? 'bg-[#1576E0] text-white'
-                              : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+                              ? 'bg-noc-copper text-white'
+                              : 'border border-noc-border bg-noc-surface-2 text-noc-text',
                           ].join(' ')}
                         >
                           <UserRound className="h-3 w-3 shrink-0" aria-hidden />
@@ -817,7 +817,7 @@ function GeneralReportTable({
                       className={`${td} max-w-[180px]`}
                       title={value === '—' ? undefined : value}
                     >
-                      <span className="line-clamp-2 leading-snug text-slate-700 dark:text-slate-300">
+                      <span className="line-clamp-2 leading-snug text-noc-muted">
                         {previewText(value, 64)}
                       </span>
                     </td>
@@ -840,8 +840,8 @@ function GeneralReportTable({
               })}
               <td
                 className={[
-                  'sticky right-0 z-10 px-2 py-2 align-middle shadow-[-10px_0_12px_-10px_rgba(15,23,42,0.2)]',
-                  idx % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50 dark:bg-slate-900',
+                  'sticky right-0 z-10 px-2 py-2 align-middle',
+                  idx % 2 === 0 ? 'bg-noc-surface' : 'bg-noc-bg',
                 ].join(' ')}
               >
                 <div className="flex min-w-[10.5rem] flex-col gap-1">
@@ -855,7 +855,7 @@ function GeneralReportTable({
                   </button>
                   <button
                     type="button"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-[6px] border border-noc-border bg-noc-surface px-2.5 py-1.5 text-[11px] font-medium text-noc-text transition hover:border-noc-copper"
                     onClick={() => onVerDetalleEvento(row)}
                   >
                     <ScrollText className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -867,7 +867,7 @@ function GeneralReportTable({
                         ? `/history/schools/${row.school_id}`
                         : incidentCaseFilePath(row.incident_id)
                     }
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-800 transition hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200 dark:hover:bg-indigo-950"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-[6px] border border-noc-copper/30 bg-noc-copper/10 px-2.5 py-1.5 text-[11px] font-medium text-noc-copper-2 transition hover:bg-noc-copper/20"
                     title={
                       row.school_id
                         ? 'Ir a Historial por colegio (todas las caídas del LLEE)'
@@ -1057,15 +1057,15 @@ function EventoDetalleCard({ body }: { body: string }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-      <div className="bg-[#0b3b5c] px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white">
+    <div className="overflow-hidden rounded-[8px] border border-noc-border bg-noc-surface">
+      <div className="bg-noc-nav px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-noc-text">
         Detalle de evento
       </div>
-      <dl className="divide-y divide-slate-100 dark:divide-slate-800">
+      <dl className="divide-y divide-noc-line">
         {blocks.map((block) => (
           <div key={block.label} className="grid gap-1 px-4 py-3 sm:grid-cols-[9.5rem_1fr] sm:gap-3">
-            <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{block.label}</dt>
-            <dd className="text-[13px] font-semibold leading-relaxed text-slate-800 dark:text-slate-100">
+            <dt className="text-[11px] font-semibold uppercase tracking-wide text-noc-muted">{block.label}</dt>
+            <dd className="text-[13px] font-medium leading-relaxed text-noc-text">
               {block.bullets && block.bullets.length > 0 ? (
                 <ul className="list-disc space-y-1 pl-4 font-medium">
                   {block.bullets.map((item) => (

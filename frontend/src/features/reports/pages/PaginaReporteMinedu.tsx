@@ -4,15 +4,25 @@ import { DisenoApp } from '../../../layouts/DisenoApp'
 import { EncabezadoPagina } from '../../../components/ui/EncabezadoPagina'
 import { Insignia } from '../../../components/ui/InsigniaSuave'
 import { ErrorState, LoadingState } from '../../../components/ui/Estados'
-import { DataTableContainer } from '../../../components/ui/MarcoTablaDatos'
+import { DataTableContainer, theadClassName, trClassName } from '../../../components/ui/MarcoTablaDatos'
 import { endpoints } from '../../../api/endpoints'
 
-const TONE: Record<string, string> = {
-  CAIDA_ENLACE: 'bg-red-50',
-  CAIDA_ENERGIA: 'bg-amber-50',
-  REQUERIMIENTO: 'bg-violet-50',
-  QUEJA: 'bg-orange-50',
+const ACCENT: Record<string, string> = {
+  CAIDA_ENLACE: 'border-l-noc-danger text-noc-danger',
+  CAIDA_ENERGIA: 'border-l-noc-warning text-noc-warning',
+  REQUERIMIENTO: 'border-l-[#A78BFA] text-[#A78BFA]',
+  QUEJA: 'border-l-noc-amber text-noc-amber',
 }
+
+const PILL: Record<string, string> = {
+  CAIDA_ENLACE: 'border-noc-danger/30 bg-[color-mix(in_srgb,var(--color-noc-danger)_16%,var(--color-noc-bg))] text-noc-danger',
+  CAIDA_ENERGIA: 'border-noc-warning/30 bg-[color-mix(in_srgb,var(--color-noc-warning)_16%,var(--color-noc-bg))] text-noc-warning',
+  REQUERIMIENTO: 'border-[#A78BFA]/30 bg-[color-mix(in_srgb,#A78BFA_16%,var(--color-noc-bg))] text-[#A78BFA]',
+  QUEJA: 'border-noc-amber/30 bg-[color-mix(in_srgb,var(--color-noc-amber)_16%,var(--color-noc-bg))] text-noc-amber',
+}
+
+const LONG_COLUMNS = new Set(['detalle', 'actividades'])
+const TIME_COLUMNS = new Set(['reportado_at', 'ticket_at', 'solucion_at', 'horas_totales', 'horas_efectivas'])
 
 const COLUMNS: Array<{ key: string; label: string }> = [
   { key: 'codigo_local', label: 'Código local' },
@@ -46,7 +56,7 @@ export function PaginaReporteMinedu() {
         actions={
           <a
             href={endpoints.mineduXlsxUrl()}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+            className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-noc-copper-2/40 bg-noc-copper px-3.5 text-[13px] font-medium text-white transition duration-100 ease-out hover:bg-noc-copper-deep"
           >
             <Download className="h-4 w-4" aria-hidden />
             Descargar XLSX
@@ -59,52 +69,79 @@ export function PaginaReporteMinedu() {
 
       {report.data ? (
         <>
-          <div className="mb-4 grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3">
+          <div className="mb-4 grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
             {report.data.groups.map((group) => (
-              <div key={group.key} className={`min-w-0 rounded-xl border border-slate-200 px-4 py-3 text-slate-900 ${TONE[group.key] ?? 'bg-white'}`}>
-                <p className="truncate text-xs font-semibold tracking-wide text-slate-700 uppercase">{group.label}</p>
-                <p className="mt-1 text-2xl font-semibold text-slate-950 tabular-nums">{group.total}</p>
+              <div
+                key={group.key}
+                className={`min-w-0 rounded-[8px] border border-noc-border border-l-2 bg-noc-surface px-4 py-3 ${ACCENT[group.key] ?? 'border-l-noc-border text-noc-text'}`}
+              >
+                <p className="truncate text-[11px] font-semibold tracking-[0.06em] text-noc-muted uppercase">{group.label}</p>
+                <p className="mt-1 font-display text-[28px] leading-none font-semibold tabular-nums">{group.total}</p>
               </div>
             ))}
           </div>
           {report.data.rows.length === 0 ? (
-            <p className="mb-3 text-sm text-slate-500">
+            <p className="mb-3 text-[13px] text-noc-muted">
               Todavía no hay caídas con razón MINEDU este mes. La vista previa ya tiene las columnas del Excel.
             </p>
           ) : null}
           <DataTableContainer>
-            <table className="w-full min-w-[1400px] border-collapse text-left text-sm">
-              <thead className="bg-blue-700 text-[11px] tracking-wide text-white uppercase">
+            <table className="w-full min-w-[1400px] border-collapse text-left text-[13px] text-noc-text">
+              <thead className={theadClassName}>
                 <tr>
-                  <th className="px-3 py-2 font-semibold">N°</th>
+                  <th className="px-3 py-2 text-left font-semibold whitespace-nowrap text-noc-faint">N°</th>
                   {COLUMNS.map((column) => (
-                    <th key={column.key} className="px-3 py-2 font-semibold">{column.label}</th>
+                    <th key={column.key} className="px-3 py-2 text-left font-semibold whitespace-nowrap text-noc-faint">{column.label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {report.data.rows.length === 0 ? (
                   <tr>
-                    <td className="bg-white px-3 py-8 text-center text-slate-700" colSpan={COLUMNS.length + 1}>
+                    <td className="px-3 py-8 text-center text-noc-muted" colSpan={COLUMNS.length + 1}>
                       Sin registros. Asigna Caída de enlace, Requerimiento o Queja en la gestión.
                     </td>
                   </tr>
                 ) : report.data.rows.map((row, index) => (
-                  <tr key={String(row.incident_id)} className={`border-b border-slate-200 text-slate-900 ${TONE[String(row.minedu_reason)] ?? 'bg-white'}`}>
-                    <td className="px-3 py-2 text-slate-900 tabular-nums">{index + 1}</td>
+                  <tr key={String(row.incident_id)} className={trClassName}>
+                    <td className="px-3 py-2 align-top font-mono text-[12px] text-noc-muted tabular-nums">{index + 1}</td>
                     {COLUMNS.map((column) => (
-                      <td key={column.key} className="max-w-xs px-3 py-2 align-top whitespace-pre-wrap text-slate-900">{row[column.key] ?? '—'}</td>
+                      <td key={column.key} className={cellClassName(column.key)}>
+                        <CellValue column={column.key} value={row[column.key]} reason={String(row.minedu_reason ?? '')} />
+                      </td>
                     ))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </DataTableContainer>
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3">
             <Insignia tone="neutral">{report.data.total} registro(s) del mes</Insignia>
           </p>
         </>
       ) : null}
     </DisenoApp>
   )
+}
+
+function cellClassName(key: string) {
+  if (LONG_COLUMNS.has(key)) return 'max-w-[18rem] px-3 py-2 align-top text-[13px] leading-relaxed text-noc-text'
+  if (TIME_COLUMNS.has(key)) return 'whitespace-nowrap px-3 py-2 align-top font-mono text-[12px] text-noc-muted tabular-nums'
+  if (key === 'codigo_local') return 'whitespace-nowrap px-3 py-2 align-top font-mono text-[13px] text-noc-copper-2 tabular-nums'
+  return 'whitespace-nowrap px-3 py-2 align-top text-[13px] text-noc-text'
+}
+
+function CellValue({ column, value, reason }: { column: string; value: unknown; reason: string }) {
+  const text = value == null || value === '' ? '—' : String(value)
+  if (column === 'minedu_label') {
+    return (
+      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${PILL[reason] ?? 'border-noc-border bg-noc-surface-2 text-noc-muted'}`}>
+        {text}
+      </span>
+    )
+  }
+  if (LONG_COLUMNS.has(column)) {
+    return <div className="max-h-28 overflow-y-auto whitespace-pre-wrap">{text}</div>
+  }
+  return <>{text}</>
 }

@@ -12,10 +12,10 @@ export function InsigniaEnergia({
   if (value.includes('PANEL') || value.includes('SOLAR')) {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-md bg-amber-50 font-semibold text-amber-900 ring-1 ring-amber-500/20 dark:bg-amber-950/45 dark:text-amber-200 dark:ring-amber-500/30 ${pad}`}
+        className={`inline-flex items-center gap-1.5 rounded-[6px] border border-noc-warning/30 bg-[color-mix(in_srgb,var(--color-noc-warning)_16%,var(--color-noc-bg))] font-medium text-noc-warning ${pad}`}
         title={energy ?? 'Panel solar'}
       >
-        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden />
+        <span className="h-1.5 w-1.5 rounded-full bg-noc-warning" aria-hidden />
         Panel solar
       </span>
     )
@@ -24,10 +24,10 @@ export function InsigniaEnergia({
   if (value.includes('RED')) {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-md bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-600/15 dark:bg-emerald-950/45 dark:text-emerald-300 dark:ring-emerald-500/30 ${pad}`}
+        className={`inline-flex items-center gap-1.5 rounded-[6px] border border-noc-success/30 bg-[color-mix(in_srgb,var(--color-noc-success)_16%,var(--color-noc-bg))] font-medium text-noc-success ${pad}`}
         title={energy ?? 'Red pública'}
       >
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
+        <span className="h-1.5 w-1.5 rounded-full bg-noc-success" aria-hidden />
         Red pública
       </span>
     )
@@ -36,7 +36,7 @@ export function InsigniaEnergia({
   if (value !== '') {
     return (
       <span
-        className={`inline-flex rounded-md bg-slate-100 font-semibold text-slate-700 ring-1 ring-slate-500/10 dark:bg-slate-800 dark:text-slate-200 ${pad}`}
+        className={`inline-flex rounded-[6px] border border-noc-border bg-noc-surface-2 font-medium text-noc-text ${pad}`}
         title={energy ?? undefined}
       >
         {energy}
@@ -45,7 +45,7 @@ export function InsigniaEnergia({
   }
 
   return (
-    <span className={`inline-flex rounded-md bg-slate-50 font-medium text-slate-400 ring-1 ring-slate-200/80 dark:bg-slate-900 dark:text-slate-500 dark:ring-slate-700 ${pad}`}>
+    <span className={`inline-flex rounded-[6px] border border-noc-border bg-noc-surface font-medium text-noc-faint ${pad}`}>
       Sin energía
     </span>
   )
